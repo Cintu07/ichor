@@ -7,17 +7,24 @@
   "functions": {
     "api/fetch.js": {
       "maxDuration": 20
+    },
+    "api/sync.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
     {
       "source": "/fetch",
       "destination": "/api/fetch"
+    },
+    {
+      "source": "/sync",
+      "destination": "/api/sync"
     }
   ],
   "headers": [
     {
-      "source": "/((?!fetch|api/).*)",
+      "source": "/((?!fetch|sync|api/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

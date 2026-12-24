@@ -96,20 +96,37 @@ function mainOf(d) {
   return top > total * .4 ? best : d.body;
 }
 
-export function fromHtml(src, name, base) {
+// loose: take everything on the page instead of guessing which part is the article
+export function fromHtml(src, name, base, loose) {
   const d = new DOMParser().parseFromString(src, 'text/html');
   const meta = n => d.querySelector(`meta[property="${n}"],meta[name="${n}"]`)?.getAttribute('content')?.trim();
   let title = meta('og:title') || d.title.trim() || d.querySelector('h1')?.textContent.trim() || name;
   // "vijayawada - wikipedia" becomes "vijayawada" when the page heading says so
   const h1 = d.querySelector('h1')?.textContent.replace(/\s+/g, ' ').trim(); if (h1 && h1.length > 2 && title.startsWith(h1)) title = h1;
   const by = meta('author') || meta('article:author') || (base ? new URL(base).hostname.replace(/^www\./, '') : '');
-  const root = mainOf(d), b = new Build({ base, title: (title || '').trim(), id: i => i, link: h => h[0] === '#' && h.length > 1 ? decodeURIComponent(h.slice(1)) : '' });
+  const root = loose ? d.body : mainOf(d), b = new Build({ base, title: (title || '').trim(), id: i => i, link: h => h[0] === '#' && h.length > 1 ? decodeURIComponent(h.slice(1)) : '' });
   b.walk(root);
   // "story | site name" becomes "story"
   title = (title || '').replace(/\s+[|·–—]\s+[^|·–—]{2,30}$/, '');
-  const doc = b.done('page', title || strip(b.chunks[0]?.s || '').trim().slice(0, 70) || 'untitled', by, base && { from: base });
+  const doc = b.done('page', title || strip(b.chunks[0]?.s || '').trim().slice(0, 70) || 'untitled', by, { ...(base && { from: base }), assets: { '~raw': new Blob([src], { type: 'text/html' }) } });
   if (!doc.chunks.length) throw Error('no readable text found on that page. it may build itself with scripts.');
   return doc;
+}
+
+// chunks that come back from a backup or another device were clean when they left, but a file can be edited.
+// so they are read again and only what this file itself writes is let through.
+const ATTR = new Set('class colspan rowspan start alt loading decoding tabindex data-a data-go data-i dir lang aria-hidden aria-label'.split(' ')), MORE = new Set('a img span div details summary input label section col colgroup'.split(' '));
+export function scrub(html) {
+  const d = new DOMParser().parseFromString('<body>' + html, 'text/html');
+  for (const e of [...d.body.querySelectorAll('*')]) {
+    const t = tagOf(e); if (!KEEP.has(t) && !MORE.has(t)) { if (DROP.has(t)) e.remove(); else e.replaceWith(...e.childNodes); continue; }
+    for (const a of [...e.attributes]) {
+      if (ATTR.has(a.name) || (a.name === 'style' && /^width:\d+ch$/.test(a.value)) || (t === 'input' && /^(type|checked|disabled)$/.test(a.name))) continue;
+      if (a.name === 'href' && t === 'a') { const u = safeUrl(a.value); if (u !== a.value) e.setAttribute('href', u || '#'); } else if (a.name === 'src' && t === 'img' && /^https?:/i.test(a.value)) continue; else e.removeAttribute(a.name);
+    }
+    if (t === 'input') { e.setAttribute('type', 'checkbox'); e.setAttribute('disabled', ''); }
+  }
+  return d.body.innerHTML;
 }
 
 /* ---------- zip ---------- */
@@ -296,7 +313,14 @@ function front(lines, body) {
   const one = lines.filter(l => l.pg === 1 && l.s.length < 140 && /\p{L}{2}/u.test(l.s)), top = Math.max(0, ...one.map(l => l.z)); if (top < body * 1.12) return '';
   const i = one.findIndex(l => l.z === top); let t = one[i].s; for (let k = i + 1; k < one.length && one[k].z === top && one[k - 1].y - one[k].y < top * 1.9; k++) t += ' ' + one[k].s; return t;
 }
-async function pdf(buf, step) {
+// a pdf stores words in whatever order the program that made it liked. these are two other guesses at the order
+function reorder(L, w, { columns }) {
+  const S = L.filter(l => l.s).sort((a, b) => Math.abs(a.y - b.y) < Math.max(a.z, b.z) * .5 ? a.x - b.x : b.y - a.y);
+  if (!columns) { const out = []; for (const l of S) { const p = out[out.length - 1]; if (p && Math.abs(p.y - l.y) < Math.max(p.z, l.z) * .5) { p.s += '  ' + l.s; p.x1 = Math.max(p.x1, l.x1); } else out.push(l); } return out; }
+  const out = []; let left = [], right = []; const flush = () => { out.push(...left, ...right); left = []; right = []; };
+  for (const l of S) if (l.x1 < w * .54) left.push(l); else if (l.x > w * .46) right.push(l); else { flush(); out.push(l); } flush(); return out;
+}
+async function pdf(buf, step, o = {}) {
   step?.('waking the pdf engine');
   const blob = new Blob([buf], { type: 'application/pdf' }), p = await openPdf(new Uint8Array(buf.slice(0))), pages = [], dims = []; let chars = 0;
   for (let i = 1; i <= p.numPages; i++) {
@@ -314,7 +338,7 @@ async function pdf(buf, step) {
       } else if (cur && t.str && !/\s$/.test(cur.s)) cur.s += ' ';
     }
     for (const l of L) { l.s = l.s.trim(); l.z = +Object.entries(l.w).sort((a, b) => b[1] - a[1])[0][0]; l.edge = l.y / vp.height > .92 ? 't' : l.y / vp.height < .08 ? 'b' : ''; }
-    pages.push(L); pg.cleanup();
+    pages.push(o.across || o.columns ? reorder(L, vp.width, o) : L); pg.cleanup();
   }
   const info = await p.getMetadata().catch(() => null), title = info?.info?.Title?.trim(), by = info?.info?.Author?.trim(); await p.destroy();
   const more = { assets: { pdf: blob }, dims };
@@ -344,12 +368,13 @@ async function pdf(buf, step) {
 
 /* ---------- front door ---------- */
 
-export async function fromFile(name, buf, step) {
+export async function fromFile(name, buf, step, how) {
   const e = ext(name), u = new Uint8Array(buf), sig = String.fromCharCode(...u.subarray(0, 8)), base = name.replace(/\.[^.]+$/, '');
   const name_ = d => ({ ...d, title: d.title || base || 'untitled' });
-  if (sig.startsWith('%PDF') || e === 'pdf') return name_(await pdf(buf, step).catch(x => { throw Error(x.name === 'PasswordException' ? 'this pdf needs a password. remove it first, then open it here.' : 'could not read this pdf. ' + x.message); }));
+  if (sig.startsWith('%PDF') || e === 'pdf') return name_(await pdf(buf, step, how).catch(x => { throw Error(x.name === 'PasswordException' ? 'this pdf needs a password. remove it first, then open it here.' : 'could not read this pdf. ' + x.message); }));
   if (sig.startsWith('PK')) {
     const z = await unzip(buf);
+    if (z.has('ichor/library.json')) return { backup: true };
     if (z.has('META-INF/container.xml')) return name_(await epub(z, step)); if (z.has('word/document.xml')) return name_(await docx(z)); if (z.has('ppt/presentation.xml')) return name_(await pptx(z));
     if (z.has('xl/workbook.xml')) throw Error('excel files are not supported yet. export it as csv and open that.'); if (z.has('content.xml')) return name_(await odt(z)); return name_(await cbz(z));
   }

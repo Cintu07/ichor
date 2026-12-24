@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "ichor",
+  "version": "1.0",
+  "description": "saves the page you are looking at to your ichor shelf, exactly as you see it.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage"],
+  "host_permissions": ["https://ichor-reader.vercel.app/*"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "read this in ichor", "default_icon": { "48": "48.png", "128": "128.png" } },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+I" } } },
+  "content_scripts": [{ "matches": ["https://ichor-reader.vercel.app/*"], "js": ["door.js"], "run_at": "document_idle" }],
+  "icons": { "48": "48.png", "128": "128.png" }
+}

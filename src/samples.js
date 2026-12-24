@@ -15,13 +15,18 @@ every document gets a drawing. it starts as a faint sketch, and the pen goes ove
 
 ## things worth knowing
 
-- **listen** reads aloud from where you are, with the voice already on your device.
+- **listen** reads aloud from where you are. it skips citations, page numbers and the list of references. press *voice* to pick another one.
 - **select any line** and press *keep this line*. kept lines wait under contents.
 - **find** searches the whole thing, not just this screen.
-- close it whenever you like. it opens again at the same spot.
+- close it whenever you like. it opens again at the same spot. peeking at an endnote does not lose your place.
+- something came out wrong? open **look** and press *this looks broken*.
 - it works with no internet once you have opened it one time.
 
-> nothing you open here is uploaded. there is no account to make.
+## keeping it safe
+
+press *keep safe* on the shelf. you can save one zip with everything in it, or sync your devices with 8 drawings. no email, no password.
+
+> nothing you open here is uploaded, unless you turn on sync. then it is locked on your device first, and the server cannot read it.
 
 ## if you have a keyboard
 

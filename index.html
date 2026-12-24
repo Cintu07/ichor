@@ -47,12 +47,13 @@ svg{display:block}.dd{fill:none;stroke:var(--pen);stroke-width:2.1;stroke-lineca
 .row b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:400 28px/1.08 var(--hand);padding-top:.12em;overflow-wrap:anywhere;color:var(--pen)}.row small{display:block;font-size:13px;color:var(--soft);margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .pic{display:grid;place-items:center;padding:8px}.pic .dd{width:58px;height:58px}
 @media(hover:hover){.row:hover{background:var(--tint)}}
+#b-back{font-size:13px;padding:0 12px;text-decoration:underline;text-underline-offset:.3em}
 #install{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 20px;border-bottom:1px solid var(--line);color:var(--soft)}
 #plus{position:fixed;left:50%;bottom:18px;translate:-50% 0;z-index:3;width:78px;height:78px;display:grid;place-items:center;background:radial-gradient(var(--bg) 62%,transparent 70%)}#plus .dd{width:64px;height:64px}
 #drop{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-content:center;justify-items:center;font:400 36px var(--hand);color:var(--pen)}
 </style>
 <main id="home">
-  <div class="top"><h1>ichor</h1><button id="h-look">look</button></div>
+  <div class="top"><h1>ichor</h1><div><button id="h-safe">keep safe</button><button id="h-look">look</button></div></div>
   <button id="hero"></button>
   <div id="shelf"></div>
   <div id="install" hidden><span>put it on your home screen</span><button id="do-install">install</button></div>
@@ -95,21 +96,26 @@ dialog header{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;
 .big{display:flex;align-items:center;gap:16px;width:100%;padding:10px 20px;border-top:1px solid var(--line);font-size:16px}.big .dd{width:46px;height:46px}
 .box{border-top:1px solid var(--line);display:flex}.box textarea,.box input{flex:1;border:0;background:none;padding:16px 0 16px 20px;font-size:16px;line-height:1.4;resize:none;outline:0}.box textarea{height:84px}.box :focus{outline:0}.box:focus-within{box-shadow:inset 0 -2px var(--pen)}.box button{padding:0 20px}::placeholder{color:var(--soft);opacity:1}
 .set{display:grid;grid-template-columns:var(--side) minmax(0,1fr);border-top:1px solid var(--line)}.set>span{padding:12px 0 0 20px;color:var(--soft);font-size:13px}.seg{display:flex}.seg button{flex:1;border-inline-start:1px solid var(--line);min-height:46px}.seg [aria-pressed=true]{background:var(--pen);color:var(--bg)}
+.big>span:last-child{display:block;text-align:start}.note:empty{display:none}#toast button{white-space:nowrap}#broken{color:var(--pen)!important}.big b{font-weight:400}.big small{display:block;font-size:13px;color:var(--soft);margin-top:2px}a.item{text-decoration:none}p.item{margin:0}
+.pad{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line)}.pad button{aspect-ratio:1;display:grid;place-items:center;border-inline-start:1px solid var(--line);border-bottom:1px solid var(--line)}.pad button:nth-child(6n+1){border-inline-start:0}.pad .dd{width:70%;height:70%}.pad button:active{background:var(--tint)}
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0;padding:8px 20px;min-height:52px;border-top:1px solid var(--line)}.slots .dd{width:30px;height:30px}.slots span{color:var(--soft);font-size:13px;margin-inline-start:auto}
+.sheet{list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(4,1fr);margin:0;padding:0;border-top:1px solid var(--line)}.sheet li{counter-increment:n;position:relative;display:grid;justify-items:center;padding:14px 2px 8px;border-inline-start:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--pen)}.sheet li:nth-child(4n+1){border-inline-start:0}.sheet li:before{content:counter(n);position:absolute;left:7px;top:4px;font-size:11px;color:var(--soft)}.sheet .dd{width:46px;height:46px}.sheet small{font-size:11px;color:var(--soft)}
+#t-fix{align-items:center}#fix-word{flex:2;margin:0;padding:6px 16px;font-size:13px;line-height:1.3;color:var(--soft)}
 .info{border-top:1px solid var(--line);padding:12px 20px 16px;color:var(--soft);font-size:13px}.info p{margin:0}.info button{font-size:14px;color:var(--hot);margin-top:4px}
 #toast{position:fixed;left:50%;bottom:76px;translate:-50% 0;z-index:30;background:var(--pen);color:var(--bg);border-radius:10px;padding:2px 4px 2px 16px;display:flex;align-items:center;gap:4px;width:max-content;max-width:92vw}#toast button{color:inherit;padding:0 14px;text-decoration:underline;text-underline-offset:.25em}
 @media print{#bar,#tools,#toast{display:none!important}#art{padding:0;max-width:none}#art section{content-visibility:visible}}
 </style>
 <div id="read" hidden>
-  <div id="bar"><div><button id="back" aria-label="back to the shelf"><svg class="dd" width="30" height="30" viewBox="0 0 64 64" style="stroke-width:4"><path d="M55 33C40 30 24 33 10 31M25 14C20 21 14 27 9 32 16 36 22 43 27 50"/></svg></button><div id="left"><span id="mins"></span><span id="prog"></span></div></div></div>
+  <div id="bar"><div><button id="back" aria-label="back to the shelf"><svg class="dd" width="30" height="30" viewBox="0 0 64 64" style="stroke-width:4"><path d="M55 33C40 30 24 33 10 31M25 14C20 21 14 27 9 32 16 36 22 43 27 50"/></svg></button><button id="b-back" hidden>back to your place</button><div id="left"><span id="mins"></span><span id="prog"></span></div></div></div>
   <article id="art"></article>
   <button id="keep" hidden>keep this line</button>
-  <div id="tools"><div id="t-main"><button id="b-toc">contents</button><button id="b-find">find</button><button id="b-say">listen</button><button id="b-set">look</button></div><div id="t-say" hidden><button id="say-stop">stop</button><button id="say-rate">speed 1</button></div></div>
+  <div id="tools"><div id="t-main"><button id="b-toc">contents</button><button id="b-find">find</button><button id="b-say">listen</button><button id="b-set">look</button></div><div id="t-say" hidden><button id="say-stop">stop</button><button id="say-rate">speed 1</button><button id="say-voice">voice</button></div><div id="t-fix" hidden><p id="fix-word" role="status"></p><button id="fix-yes">keep this</button><button id="fix-next">try next</button><button id="fix-no">undo</button></div></div>
 </div>
 <dialog id="d-add" aria-label="add something to read"><header>add<button data-x>close</button></header>
   <button class="big" id="pick"><span class="pic"></span>open a file</button><input id="file" type="file" multiple hidden>
   <button class="big" id="clip"><span class="pic"></span>paste what i copied</button>
   <div class="box"><textarea id="paste" aria-label="link or text" placeholder="or type a link, or any text"></textarea><button id="read-it">read</button></div>
-  <p class="note" id="say" role="status">epub, pdf, docx, slides, web pages, markdown, csv, code, comics. your files never leave this device.</p></dialog>
+  <p class="note" id="say" role="status">epub, pdf, docx, slides, web pages, markdown, csv, code, comics. your files stay on this device, unless you turn on sync.</p></dialog>
 <dialog id="d-toc" aria-label="contents"><header>contents<button data-x>close</button></header><div id="toc-list"></div></dialog>
 <dialog id="d-find" aria-label="find"><header>find<button data-x>close</button></header><div class="box"><input id="q" type="search" aria-label="find in this document" placeholder="a word or a phrase" autocomplete="off" enterkeyhint="search"></div><div id="hits"></div></dialog>
 <dialog id="d-set" aria-label="look"><header>look<button data-x>close</button></header>
@@ -118,7 +124,10 @@ dialog header{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;
   <div class="set"><span>size</span><div class="seg" id="s-fs"></div></div>
   <div class="set"><span>lines</span><div class="seg" id="s-lh"></div></div>
   <div class="set" id="views" hidden><span>show</span><div class="seg" id="s-view"></div></div>
-  <div class="info" id="about"><p id="stats"></p><p id="speed"></p><button id="gone">take it off the shelf</button></div></dialog>
+  <div class="info" id="about"><p id="stats"></p><p id="speed"></p><button id="broken">this looks broken</button><br><button id="gone">take it off the shelf</button></div></dialog>
+<dialog id="d-voice" aria-label="voice"><header>voice<button data-x>close</button></header>
+  <div class="set"><span>skip</span><div class="seg"><button id="skip-on">citations, notes</button><button id="skip-off">nothing</button></div></div><div id="voices"></div></dialog>
+<dialog id="d-safe" aria-label="your library"><header>your library<button data-x>close</button></header><div id="safe"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="src/app.js"></script>
 </body>

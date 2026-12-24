@@ -3,3 +3,4 @@ test
 engine/blood/*.sh
 engine/blood/*.blood
 readme.md
+extension/*.py

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>ichor</title>
+<style>
+:root{color-scheme:light dark;--bg:#e2e0e4;--pen:#1f12b8;--soft:#5b5588;--line:#1f12b84d}@media(prefers-color-scheme:dark){:root{--bg:#0c0c0b;--pen:#fbead2;--soft:#a69a87;--line:#fbead238}}
+body{margin:0;width:264px;background:var(--bg);color:var(--pen);font:14px/1.45 ui-monospace,Menlo,Consolas,monospace}
+button{display:block;width:100%;min-height:52px;padding:0 18px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}button:hover,button:focus-visible{background:var(--line);outline:0}button:disabled{opacity:.45;cursor:default}
+p{margin:0;padding:14px 18px;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+</style>
+<p id="say" role="status">this page</p>
+<button id="now">read it now</button><button id="later">save for later</button><button id="shelf">open my shelf</button>
+<script type="module" src="popup.js"></script>
+</html>
