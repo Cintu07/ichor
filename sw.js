@@ -1,5 +1,5 @@
 // offline copy of the app. serve from cache at once, refresh the cache behind it.
-const V = 'ichor-2', CORE = ['./', 'index.html', 'src/app.js', 'src/engine.js', 'src/import.js', 'src/samples.js', 'src/doodles.js', 'src/look.js', 'fonts/hand.woff2', 'fonts/mono.woff2', 'fonts/read-400-normal.woff2', 'fonts/read-400-italic.woff2', 'fonts/read-600-normal.woff2', 'manifest.json', 'icons/icon.svg', 'icons/192.png'];
+const V = 'ichor-3', CORE = ['./', 'index.html', 'src/app.js', 'src/engine.js', 'src/import.js', 'src/samples.js', 'src/doodles.js', 'src/look.js', 'fonts/hand.woff2', 'fonts/mono.woff2', 'fonts/read-400-normal.woff2', 'fonts/read-400-italic.woff2', 'fonts/read-600-normal.woff2', 'manifest.json', 'icons/icon.svg', 'icons/192.png'];
 addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(x => x.startsWith('ichor-') && x !== V && x !== 'ichor-shared'); for (const x of old) await caches.delete(x);

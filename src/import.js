@@ -13,6 +13,10 @@ const KEEP = new Set('b i em strong u s del ins sub sup code kbd samp var mark s
 const BLOCK = new Set('p h1 h2 h3 h4 h5 h6 ul ol dl table pre blockquote figure hr'.split(' '));
 const tagOf = n => n.localName.toLowerCase();
 
+// a table that only places things on the page is not data. walk into it instead of drawing it
+const forLayout = t => t.getAttribute('role') === 'presentation' || !!t.querySelector('table') || [...t.querySelectorAll('td')].some(c => c.textContent.length > 700) || [...t.querySelectorAll('tr')].every(r => r.children.length < 2);
+const speck = n => ['width', 'height'].some(a => { const v = n.getAttribute(a); return v && /^\d+(px)?$/.test(v) && parseInt(v) < 24; });
+
 class Build {
   constructor(o = {}) { this.chunks = []; this.toc = []; this.anchors = {}; this.buf = ''; this.n = 0; this.o = o; this.fresh = false; }
   push(html, n) { this.buf += html; this.n += n ?? strip(html).length; if (this.n > SIZE) this.cut(); }
@@ -27,9 +31,10 @@ class Build {
     const t = tagOf(n);
     if (t === 'svg') { const im = [...n.getElementsByTagName('*')].find(x => tagOf(x) === 'image'); return im ? this.ser(im) : ''; }
     if (DROP.has(t) || n.hasAttribute('hidden')) return '';
-    let id = this.o.id && n.id ? this.o.id(n.id) : ''; if (id) { this.mark(id); id = ` data-i="${esc(id)}"`; }
+    const nm = n.id || (t === 'a' && n.getAttribute('name')); let id = this.o.id && nm ? this.o.id(nm) : ''; if (id) { this.mark(id); id = ` data-i="${esc(id)}"`; }
     if (t === 'img' || t === 'image') {
       const src = n.getAttribute('src') || n.getAttribute('data-src') || n.getAttribute('xlink:href') || n.getAttribute('href') || '', alt = esc(n.getAttribute('alt') || '');
+      if (speck(n) || n.hasAttribute('usemap') || (alt && this.o.title && alt === esc(this.o.title))) return '';
       const a = this.o.asset && this.o.asset(src);
       return a ? `<img loading="lazy" decoding="async" data-a="${esc(a)}" alt="${alt}">` : /^https?:/i.test(this.url(src)) ? `<img loading="lazy" decoding="async" src="${esc(this.url(src))}" alt="${alt}">` : alt;
     }
@@ -51,7 +56,12 @@ class Build {
 
   walk(root) {
     let run = '';
-    const flush = () => { if (run.trim() && (strip(run).trim() || run.includes('<img'))) this.push(`<p>${run.trim()}</p>`); run = ''; };
+    const even = h => { const n = {}; for (const m of h.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) if (!/^(br|img|wbr)$/.test(m[2])) n[m[2]] = (n[m[2]] || 0) + (m[1] ? -1 : 1); return Object.values(n).every(x => !x); };
+    const flush = () => {
+      // old pages have no paragraphs, only double line breaks. split there when it does not cut a tag in half
+      let bits = run.split(/(?:\s*<br>\s*){2,}/); if (bits.length > 1 && !bits.every(even)) bits = [run]; run = '';
+      for (let b of bits) { b = b.replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, ''); if (b && (strip(b).trim() || b.includes('<img'))) this.push(`<p>${b}</p>`); }
+    };
     const step = el => {
       for (const n of el.childNodes) {
         if (n.nodeType === 3 || n.nodeType === 4) { run += esc(n.data); continue; }
@@ -60,7 +70,7 @@ class Build {
         if (t === 'svg' || INLINE.has(t) && !(t === 'a' || t === 'span' || t === 'font') || (INLINE.has(t) && !n.querySelector('p,div,h1,h2,h3,h4,ul,ol,table,section,article'))) { run += this.ser(n); continue; }
         if (DROP.has(t) || n.hasAttribute('hidden')) continue;
         flush();
-        if (BLOCK.has(t)) {
+        if (BLOCK.has(t) && !(t === 'table' && forLayout(n))) {
           const h = this.ser(n), text = strip(h).trim();
           if (!text && !h.includes('<img') && t !== 'hr') continue;
           const m = /^h([1-6])$/.exec(t); if (m && this.o.toc !== false) this.toc.push({ t: text.replace(/\s+/g, ' '), l: +m[1], c: this.chunks.length });
@@ -91,7 +101,7 @@ export function fromHtml(src, name, base) {
   const meta = n => d.querySelector(`meta[property="${n}"],meta[name="${n}"]`)?.getAttribute('content')?.trim();
   let title = meta('og:title') || d.title.trim() || d.querySelector('h1')?.textContent.trim() || name;
   const by = meta('author') || meta('article:author') || (base ? new URL(base).hostname.replace(/^www\./, '') : '');
-  const root = mainOf(d), b = new Build({ base, id: i => i, link: h => h[0] === '#' && h.length > 1 ? decodeURIComponent(h.slice(1)) : '' });
+  const root = mainOf(d), b = new Build({ base, title: (title || '').trim(), id: i => i, link: h => h[0] === '#' && h.length > 1 ? decodeURIComponent(h.slice(1)) : '' });
   b.walk(root);
   // "story | site name" becomes "story"
   title = (title || '').replace(/\s+[|·–—]\s+[^|·–—]{2,30}$/, '');
