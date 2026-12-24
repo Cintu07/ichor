@@ -229,7 +229,12 @@ async function openLink(u) {
   if (!from) throw Error(r && r.status !== 404 && r.status !== 405 && r.headers.get('x-ichor-error') || 'that link did not open. open the page, select all, copy, and paste it here.');
   const type = (r.headers.get('content-type') || '').split(';')[0], name = decodeURIComponent(new URL(from).pathname.split('/').pop() || '');
   if (/html/.test(type)) await add((await heavy()).fromHtml(await r.text(), new URL(from).hostname, from), performance.now());
-  else await add(await (await heavy()).fromFile(/\.\w+$/.test(name) ? name : name + (/pdf/.test(type) ? '.pdf' : /epub/.test(type) ? '.epub' : '.txt'), await r.arrayBuffer(), say), performance.now());
+  else {
+    const d = await (await heavy()).fromFile(/\.\w+$/.test(name) ? name : name + (/pdf/.test(type) ? '.pdf' : /epub/.test(type) ? '.epub' : '.txt'), await r.arrayBuffer(), say);
+    // a hundred files called readme help nobody, so add the repo or folder name
+    const seg = new URL(from).pathname.split('/').filter(Boolean); if (/^(readme|index)$/i.test(d.title) && seg.length > 1) d.title = `${from.includes('raw.githubusercontent.com') ? seg[1] : seg[seg.length - 2]} ${d.title.toLowerCase()}`;
+    await add(d, performance.now());
+  }
   $('paste').value = ''; say('');
 }
 

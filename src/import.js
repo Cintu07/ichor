@@ -14,7 +14,7 @@ const BLOCK = new Set('p h1 h2 h3 h4 h5 h6 ul ol dl table pre blockquote figure 
 const tagOf = n => n.localName.toLowerCase();
 
 // a table that only places things on the page is not data. walk into it instead of drawing it
-const forLayout = t => t.getAttribute('role') === 'presentation' || !!t.querySelector('table') || [...t.querySelectorAll('td')].some(c => c.textContent.length > 700) || [...t.querySelectorAll('tr')].every(r => r.children.length < 2);
+const forLayout = t => t.getAttribute('role') === 'presentation' || (t.querySelector('table') && !t.querySelector('th')) || [...t.querySelectorAll('td')].some(c => c.textContent.length > 700) || [...t.querySelectorAll('tr')].every(r => r.children.length < 2);
 const speck = n => ['width', 'height'].some(a => { const v = n.getAttribute(a); return v && /^\d+(px)?$/.test(v) && parseInt(v) < 24; });
 
 class Build {
@@ -100,6 +100,8 @@ export function fromHtml(src, name, base) {
   const d = new DOMParser().parseFromString(src, 'text/html');
   const meta = n => d.querySelector(`meta[property="${n}"],meta[name="${n}"]`)?.getAttribute('content')?.trim();
   let title = meta('og:title') || d.title.trim() || d.querySelector('h1')?.textContent.trim() || name;
+  // "vijayawada - wikipedia" becomes "vijayawada" when the page heading says so
+  const h1 = d.querySelector('h1')?.textContent.replace(/\s+/g, ' ').trim(); if (h1 && h1.length > 2 && title.startsWith(h1)) title = h1;
   const by = meta('author') || meta('article:author') || (base ? new URL(base).hostname.replace(/^www\./, '') : '');
   const root = mainOf(d), b = new Build({ base, title: (title || '').trim(), id: i => i, link: h => h[0] === '#' && h.length > 1 ? decodeURIComponent(h.slice(1)) : '' });
   b.walk(root);
@@ -289,6 +291,11 @@ export async function pdfLib() {
 }
 export const openPdf = async buf => (await pdfLib()).getDocument({ data: buf, isEvalSupported: false }).promise;
 
+// the title is the biggest text on the first page. later pages can have bigger letters inside figures
+function front(lines, body) {
+  const one = lines.filter(l => l.pg === 1 && l.s.length < 140 && /\p{L}{2}/u.test(l.s)), top = Math.max(0, ...one.map(l => l.z)); if (top < body * 1.12) return '';
+  const i = one.findIndex(l => l.z === top); let t = one[i].s; for (let k = i + 1; k < one.length && one[k].z === top && one[k - 1].y - one[k].y < top * 1.9; k++) t += ' ' + one[k].s; return t;
+}
 async function pdf(buf, step) {
   step?.('waking the pdf engine');
   const blob = new Blob([buf], { type: 'application/pdf' }), p = await openPdf(new Uint8Array(buf.slice(0))), pages = [], dims = []; let chars = 0;
@@ -332,7 +339,7 @@ async function pdf(buf, step) {
     cur = !cur ? s : /\p{Ll}[-\u00ad\u2010]\s*$/u.test(cur) && /^\p{Ll}/u.test(s) ? cur.replace(/.\s*$/u, '') + s : cur + ' ' + s; prev = l;
   }
   flush();
-  return b.done('pdf', title && !/^(untitled|microsoft word|.*\.(docx?|tex|dvi|html?|indd|pages)$)/i.test(title) ? title : b.toc.find(t => t.l === 1)?.t, by, more);
+  return b.done('pdf', title && !/^(untitled|about:|microsoft word|.*\.(docx?|tex|dvi|html?|indd|pages)$)/i.test(title) ? title : front(lines, body) || b.toc.find(t => t.l === 1)?.t, by, more);
 }
 
 /* ---------- front door ---------- */
