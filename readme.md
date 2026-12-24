@@ -1,5 +1,7 @@
 # ichor
 
+live at [ichor-reader.vercel.app](https://ichor-reader.vercel.app)
+
 a light reader for anything readable. one codebase: a web page, and an installable app on android, ios, windows, mac, linux and chromeos.
 
 the whole app is about 37 kb gzipped with zero dependencies. pdf.js (vendored, 1.8 mb) loads only when a pdf is opened.
