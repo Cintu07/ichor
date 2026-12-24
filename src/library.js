@@ -44,7 +44,7 @@ function make(app) {
   class Me {
     constructor(secret) { this.s = new S.Sync(secret, home); this.secret = secret; this.at = 0; this.t = 0; this.word = 'syncing'; this.dirty = false; }
     say(w, why = '') { this.word = w; this.why = why; app.setSync(this); if ($('d-safe').open && box.dataset.view === 'main') show(); }
-    async run(o) { clearTimeout(this.t); this.t = 0; this.dirty = false; this.say('syncing'); try { await this.s.run(o); this.at = Date.now(); this.say('in sync'); } catch (e) { this.dirty = true; this.say('sync waiting', e.message); throw e; } finally { if (!app.cur()) app.shelf(); } }
+    async run(o) { clearTimeout(this.t); this.t = 0; this.dirty = false; this.say('syncing'); try { await this.s.run(o); this.at = Date.now(); this.say('in sync'); } catch (e) { this.dirty = true; this.say('sync waiting', e.message); if (me === this && !e.code && !document.hidden) this.t = setTimeout(() => this.run().catch(() => 0), 30000); throw e; } finally { if (!app.cur()) app.shelf(); } }
     // free storage has a limit on writes, so small changes wait a little and go together
     soon(ms = 4000) { this.dirty = true; if (!this.t) this.t = setTimeout(() => this.run().catch(() => 0), ms); }
     bring(m) { return this.s.bring(m); }

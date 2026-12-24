@@ -40,7 +40,9 @@ async function codeKeys(code) {
 /* ---------- talking to the cupboard ---------- */
 
 async function call(q, o = {}, ask = fetch) {
-  let r; try { r = await ask('sync?' + q, o); } catch { throw Object.assign(Error('no internet. it will catch up later.'), { code: 0 }); }
+  // phone connections drop. every request here is safe to send twice, except taking a joining code, which works once
+  let r; const tries = q.startsWith('join=') && !o.method ? 1 : 3, limit = q.startsWith('k=d') ? 300000 : 45000;
+  for (let i = 1; !r; i++) try { r = await ask('sync?' + q, { ...o, signal: AbortSignal.timeout(limit) }); r = new Response(r.status === 200 ? await r.arrayBuffer() : null, { status: r.status, headers: r.headers }); } catch { r = null; if (i >= tries) throw Object.assign(Error('the connection dropped. it will catch up by itself.'), { code: 0 }); await new Promise(ok => setTimeout(ok, 500 * i * i)); }
   if (r.ok || r.status === 404 && r.headers.get('x-ichor-error') || r.status === 412) return r;
   throw Object.assign(Error(r.headers.get('x-ichor-error') || 'sync is not available right now.'), { code: r.status });
 }

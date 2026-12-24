@@ -99,6 +99,11 @@ test('two devices, for real, locked', async t => {
   await assert.rejects(new Sync(newSecret(), new Home('C'), ask).run({ mustExist: true }), /no shelf/);
   await a.wipe(); assert.equal(store.box.size, 0);
 });
+test('a bad connection only makes it slower', async t => {
+  const store = memoryStore(), real = await serve(t, store); let n = 0; const ask = (u, o) => { n++; if (n % 3 === 1) return Promise.reject(new TypeError('Failed to fetch')); if (n % 3 === 2 && o.method === 'PUT') return real(u, o).then(() => { throw new TypeError('lost the answer'); }); return real(u, o); };
+  const s = newSecret(), A = new Home('A'), B = new Home('B'); A.add('one', 'hello'); A.add('two', 'there'); await new Sync(s, A, ask).run(); await new Sync(s, B, ask).run({ mustExist: true }); assert.equal(flat({ docs: A.m }), flat({ docs: B.m })); assert.equal(B.d.size, 2);
+  await assert.rejects(new Sync(s, A, () => Promise.reject(new TypeError('x'))).run(), /connection dropped/);
+});
 test('a server that lies is caught', async t => {
   const store = memoryStore(), ask = await serve(t, store), s = newSecret(), A = new Home('A'); A.add('one', 'x'); A.add('two', 'y'); await new Sync(s, A, ask).run();
   const d = [...store.box.keys()].filter(k => k.includes('/d/')); const [p, q] = d.map(k => store.box.get(k)); store.box.set(d[0], q); store.box.set(d[1], p); await assert.rejects(new Sync(s, new Home('B'), ask).run());
