@@ -39,6 +39,7 @@ class Build {
       return a ? `<img loading="lazy" decoding="async" data-a="${esc(a)}" alt="${alt}">` : /^https?:/i.test(this.url(src)) ? `<img loading="lazy" decoding="async" src="${esc(this.url(src))}" alt="${alt}">` : alt;
     }
     if (t === 'pre') return `<pre tabindex="0"><code>${esc(n.textContent.replace(/^\n|\s+$/g, ''))}</code></pre>`;
+    if (t === 'span' && n.hasAttribute('data-ichor-tex')) return `<span class="tex${n.getAttribute('data-ichor-tex')}">${esc(n.textContent)}</span>`;
     const kids = this.kids(n);
     if (t === 'a') {
       const h = n.getAttribute('href'); if (h == null || !kids.trim()) return id ? `<span${id}>${kids}</span>` : kids;
@@ -96,9 +97,16 @@ function mainOf(d) {
   return top > total * .4 ? best : d.body;
 }
 
+// katex and mathjax draw every formula twice or more. keep one, as its own source when the page still has it
+function formulas(d) {
+  const put = (e, tex, big) => { const s = d.createElement('span'); s.setAttribute('data-ichor-tex', big ? ' d' : ''); s.textContent = tex.trim(); e.replaceWith(s); };
+  for (const e of d.querySelectorAll('.katex')) { const a = e.querySelector('annotation[encoding*="tex" i]'), big = e.closest('.katex-display'); if (a) put(big?.contains(e) ? big : e, a.textContent, big); }
+  if (d.querySelector('script[type^="math/tex"]')) { for (const e of d.querySelectorAll('.MathJax_Preview,.MathJax_Display,.MathJax,.MathJax_SVG,.MathJax_SVG_Display,.MathJax_CHTML')) e.remove(); for (const e of d.querySelectorAll('script[type^="math/tex"]')) put(e, e.textContent, /display/.test(e.type)); }
+  for (const e of d.querySelectorAll('mjx-container')) { const m = e.querySelector('math'); m ? e.replaceWith(m) : e.remove(); }
+}
 // loose: take everything on the page instead of guessing which part is the article
 export function fromHtml(src, name, base, loose) {
-  const d = new DOMParser().parseFromString(src, 'text/html');
+  const d = new DOMParser().parseFromString(src, 'text/html'); if (/katex|mathjax|math\/tex|mjx-/i.test(src)) formulas(d);
   const meta = n => d.querySelector(`meta[property="${n}"],meta[name="${n}"]`)?.getAttribute('content')?.trim();
   let title = meta('og:title') || d.title.trim() || d.querySelector('h1')?.textContent.trim() || name;
   // "vijayawada - wikipedia" becomes "vijayawada" when the page heading says so

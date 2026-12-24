@@ -1,6 +1,6 @@
 // turns documents into files and back. used for the backup you can keep, and for what sync sends.
 // a backup is a plain zip: open library.html in any browser and everything is there, with no ichor needed.
-import { render, esc } from './engine.js';
+import { render, esc, hasTex, plainTitle } from './engine.js';
 import { unzip, scrub } from './import.js';
 import { toJson, fromJson } from './merge.js';
 
@@ -51,24 +51,25 @@ export async function unpack(buf) { return getDoc(await unzip(buf), 'd'); }
 
 /* ---------- the whole shelf ---------- */
 
-const LOOK = `body{margin:0 auto;padding:40px 22px 90px;max-width:34em;background:#e2e0e4;color:#1b1740;font:18px/1.62 Charter,Georgia,serif;overflow-wrap:anywhere}a{color:#1f12b8}h1,h2,h3{line-height:1.2}img{max-width:100%;height:auto}pre{overflow-x:auto;font-size:14px;line-height:1.5}table{border-collapse:collapse}td,th{border:1px solid #1f12b84d;padding:4px 8px;text-align:start}li{margin:.4em 0}.s{overflow-x:auto}`;
+const LOOK = `body{margin:0 auto;padding:40px 22px 90px;max-width:34em;background:#e2e0e4;color:#1b1740;font:18px/1.62 Charter,Georgia,serif;overflow-wrap:anywhere}a{color:#1f12b8}h1,h2,h3{line-height:1.2}img{max-width:100%;height:auto}pre{overflow-x:auto;font-size:14px;line-height:1.5}table{border-collapse:collapse}td,th{border:1px solid #1f12b84d;padding:4px 8px;text-align:start}li{margin:.4em 0}.tex.d{display:block;overflow-x:auto}`;
 const sheet = (title, body) => `<!DOCTYPE html>\n<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${LOOK}</style>\n${body}\n</html>\n`;
 const tidy = s => s.replace(/[\\/:*?"<>|#%&{}$!'@+`=\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '') || 'untitled';
 export async function backup(metas, load, step) {
   const z = new Zip(), rows = [], quotes = [], kept = []; let k = 0;
+  const withMath = async h => { if (!h.includes('class="tex') && !hasTex(h)) return h; const m = await import('./math.js'); await m.load(); const d = document.implementation.createHTMLDocument(''); d.body.innerHTML = h; m.dress(d.body); return d.body.innerHTML; };
   for (const m of metas) {
     step?.(`packing ${++k} of ${metas.length}`); const doc = await load(m.id); if (!doc) continue; kept.push(toJson({ ...m, body: undefined }));
-    const name = tidy(m.title), dir = `ichor/${m.id}`, where = {}, links = [];
+    const name = tidy(plainTitle(m.title)), dir = `ichor/${m.id}`, where = {}, links = [];
     if (doc.assets?.pdf) { where.pdf = z.free(`books/${name}.pdf`); await z.put(where.pdf, doc.assets.pdf); links.push([where.pdf, 'original pdf']); }
     let i = 0; for (const [a, b] of Object.entries(doc.assets || {})) if (!where[a]) { where[a] = `${dir}/${i++}`; await z.put(where[a], b); }
     if (doc.chunks.length) {
-      const file = z.free(`books/${name}.html`); let html = doc.chunks.map(c => render(c, doc.refs)).join('\n');
+      const file = z.free(`books/${name}.html`); let html = ''; for (const c of doc.chunks) html += (c.k === 'code' || doc.wide ? render(c, doc.refs) : await withMath(render(c, doc.refs))) + '\n';
       html = html.replace(/ data-a="([^"]*)"/g, (_, a) => { const p = where[a.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')]; return p ? ` src="../${p}"` : ''; }).replace(/ data-i="/g, ' id="').replace(/ href="#" data-go="/g, ' href="#');
-      await z.put(file, sheet(m.title, (/^\s*<h1/.test(html) ? '' : `<h1>${esc(m.title)}</h1>\n`) + html)); links.unshift([file, 'read']);
+      await z.put(file, sheet(plainTitle(m.title), (/^\s*<h1/.test(html) ? '' : `<h1>${esc(plainTitle(m.title))}</h1>\n`) + html)); links.unshift([file, 'read']);
     }
     await putDoc(z, dir, doc, where);
-    rows.push(`<li>${esc(m.title)}${m.by ? `, ${esc(m.by)}` : ''}<br>${links.map(([f, t]) => `<a href="${esc(f.split('/').map(encodeURIComponent).join('/'))}">${t}</a>`).join(' &nbsp; ')}</li>`);
-    const K = (m.k || []).filter(x => !x.off); if (K.length) quotes.push(`# ${m.title}\n\n${K.map(x => '> ' + x.t.replace(/\n/g, '\n> ')).join('\n\n')}\n`);
+    rows.push(`<li>${esc(plainTitle(m.title))}${m.by ? `, ${esc(m.by)}` : ''}<br>${links.map(([f, t]) => `<a href="${esc(f.split('/').map(encodeURIComponent).join('/'))}">${t}</a>`).join(' &nbsp; ')}</li>`);
+    const K = (m.k || []).filter(x => !x.off); if (K.length) quotes.push(`# ${plainTitle(m.title)}\n\n${K.map(x => '> ' + x.t.replace(/\n/g, '\n> ')).join('\n\n')}\n`);
   }
   if (quotes.length) await z.put('kept lines.md', quotes.join('\n'));
   await z.put('library.html', sheet('my library', `<h1>my library</h1><p>everything from ichor. unzip this first, then open any of these in a browser. to put it all back, give the zip to ichor.</p>${quotes.length ? '<p><a href="kept%20lines.md">lines i kept</a></p>' : ''}<ul>${rows.join('')}</ul>`));

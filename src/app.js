@@ -1,4 +1,4 @@
-import { fromText, render, strip, engineName, loadWasm } from './engine.js';
+import { fromText, render, strip, engineName, loadWasm, splitTex, hasTex, plainTex, plainTitle } from './engine.js';
 import { NAMES, STROKES, BLOB } from './doodles.js';
 import { newInk, mark, inked, upgrade, top } from './merge.js';
 
@@ -84,9 +84,18 @@ function fill(s) {
   s.innerHTML = render(c, cur.doc.refs);
   // the card on top already says the title, so do not say it twice
   if (s.dataset.n === '0') { const h = s.firstElementChild; if (h && /^H[12]$/.test(h.tagName) && same(h.textContent, cur.meta.title)) h.hidden = true; }
-  for (const k of linesOf(cur.meta)) if (k.c === +s.dataset.n) light(s, k.t);
+  if (c.k !== 'code' && !cur.doc.wide) maths(s);
   if (s.querySelector('img')) for (const im of s.querySelectorAll('img[data-a]')) { const b = cur.doc.assets?.[im.dataset.a]; if (b) { const u = URL.createObjectURL(b); urls.push(u); im.src = u; } }
+  for (const k of linesOf(cur.meta)) if (k.c === +s.dataset.n) light(s, k.t);
 }
+// math is drawn after the words are up the first time, and at once from then on
+let M = null;
+function maths(s) {
+  const t = s.textContent; if (!s.querySelector('.tex') && !hasTex(t)) return; if (M?.ready()) return M.dress(s);
+  import('./math.js').then(async m => { await m.load(); M = m; if (s.isConnected) { m.dress(s); if (cur && linesOf(cur.meta).length) relight(); } }).catch(() => 0);
+}
+// a title as nodes, so x_2 comes out with a small 2
+const rich = t => splitTex(t).flatMap(b => typeof b === 'string' ? [b] : plainTex(b.t).split(/([_^](?:\{[^{}]*\}|.))/).filter(Boolean).map(x => /^[_^]./.test(x) ? el(x[0] === '_' ? 'sub' : 'sup', { textContent: x.slice(1).replace(/[{}]/g, '') }) : x.replace(/[{}]/g, '')));
 async function page(s, c) {
   const id = cur.meta.id, box = el('div', { className: 'pg' }); box.style.aspectRatio = c.r.join('/'); s.append(box);
   try {
@@ -103,7 +112,7 @@ function mount(doc, meta, t0 = performance.now()) {
   cur = { doc, meta, view: meta.view || doc.view || 'text' }; away = null; seen = null; calm = 0; nudged = false; $('b-back').hidden = true; cur.chunks = chunksOf(doc);
   cur.sum = [0]; for (const c of cur.chunks) cur.sum.push(cur.sum[cur.sum.length - 1] + c.n);
   art.className = cur.view === 'pages' ? 'pages' : doc.wide ? 'wide' : '';
-  document.title = meta.title;
+  document.title = plainTitle(meta.title);
   const at = Math.min(meta.c || 0, Math.max(0, cur.chunks.length - 1));
   art.append(card(doc, meta));
   shellsTo(Math.min(cur.chunks.length, at + 6));
@@ -131,7 +140,7 @@ const cell = (tag, cls, ...kids) => el(tag, { className: cls }, ...kids);
 function card(d, m) {
   const pic = cell('div', 'pic'); pic.innerHTML = draw(m.d, 1); const n = cur.chunks.length;
   const from = d.by || (d.from && new URL(d.from).hostname.replace(/^www\./, '')) || '', long = cur.view === 'pages' || d.kind === 'comic' ? `${n} page${n > 1 ? 's' : ''}` : d.wide ? lines(d) : span(Math.max(1, Math.ceil(m.n / 1250)));
-  return cell('dl', 'card', cell('dt', '', 'title'), cell('dd', '', el('h1', { textContent: m.title })), pic, ...(from ? [cell('dt', 'ln', 'from'), cell('dd', 'ln w', from)] : []), cell('dt', 'ln', label(d.kind)), cell('dd', 'ln w', long));
+  return cell('dl', 'card', cell('dt', '', 'title'), cell('dd', '', el('h1', {}, ...rich(m.title))), pic, ...(from ? [cell('dt', 'ln', 'from'), cell('dd', 'ln w', from)] : []), cell('dt', 'ln', label(d.kind)), cell('dd', 'ln w', long));
 }
 function unmount() {
   if (!cur) return; if (fix && !fix.hold) endFix(); settle(); keep(); if (!fix) changed(); cur.pdf?.then(p => p.destroy(), () => 0); near.disconnect(); art.textContent = ''; urls.forEach(URL.revokeObjectURL); urls = []; hush(); awake?.release?.(); awake = null; kept.clear?.(); shells = []; made = 0; mounted++; cur = null; $('hits').textContent = ''; $('q').value = ''; globalThis.CSS?.highlights?.delete('find');
@@ -302,11 +311,11 @@ const open = m => () => { location.hash = 'r-' + m.id; };
 function shelf() {
   const all = [...mem.meta.values()].sort((a, b) => b.at - a.at), now = all.find(m => m.p > .01 && m.p < 1), hero = $('hero');
   hero.className = now ? '' : 'new'; hero.innerHTML = now ? draw(now.d, now.p) : PLUS; hero.onclick = now ? open(now) : adding; $('plus').hidden = !now;
-  hero.append(el('b', { textContent: now ? now.title : 'add something to read' }), ...(now ? [el('span', { textContent: `keep reading, ${status(now)}` })] : []));
+  hero.append(el('b', {}, ...(now ? rich(now.title) : ['add something to read'])), ...(now ? [el('span', { textContent: `keep reading, ${status(now)}` })] : []));
   $('shelf').hidden = !all.length;
   $('shelf').replaceChildren(...all.filter(m => m !== now).map(m => {
     const pic = cell('span', 'pic'); pic.innerHTML = draw(m.d, m.p || 0);
-    return el('button', { className: 'row', onclick: open(m) }, el('span', { textContent: label(m.kind) }), el('span', {}, el('b', { textContent: m.title }), el('small', { textContent: [m.by, status(m)].filter(Boolean).join(', ') || 'not opened yet' })), pic);
+    return el('button', { className: 'row', onclick: open(m) }, el('span', { textContent: label(m.kind) }), el('span', {}, el('b', {}, ...rich(m.title)), el('small', { textContent: [m.by, status(m)].filter(Boolean).join(', ') || 'not opened yet' })), pic);
   }));
 }
 function adding() { say(''); $('d-add').showModal(); }
@@ -337,7 +346,7 @@ $('b-toc').onclick = () => {
   $('toc-list').replaceChildren(
     ...(K.length ? [el('p', { className: 'note', textContent: 'lines you kept' }), ...K.map(k => el('div', { className: 'kept' }, el('button', { className: 'item', textContent: k.t, onclick: () => { $('d-toc').close(); if (cur.view === 'pages') return toast('switch to clean text to jump there.'); leap(k.c, 0, s => spot(s, k.t)); } }), el('button', { textContent: 'drop', onclick: () => { k.off = 1; k.s = stamp(); saveMeta(cur.meta); changed(); relight(); $('b-toc').click(); } }))),
       el('button', { className: 'item on', textContent: 'copy them all', onclick: () => navigator.clipboard.writeText(K.map(k => k.t).join('\n\n')).then(() => toast('copied'), () => toast('the browser blocked copying.')) }), el('p', { className: 'note', textContent: 'headings' })] : []),
-    ...(t.length ? t.map((x, i) => { const b = el('button', { textContent: x.t, className: 'item' + (i === on ? ' on' : ''), onclick: jump(x) }); b.style.paddingInlineStart = 20 + Math.min(4, x.l - base) * 16 + 'px'; return b; }) : [el('p', { className: 'note', textContent: 'no headings in this one.' })]));
+    ...(t.length ? t.map((x, i) => { const b = el('button', { textContent: /\\[a-z]|[_^]\{/i.test(x.t) ? plainTex(x.t).replace(/[{}$]/g, '') : x.t, className: 'item' + (i === on ? ' on' : ''), onclick: jump(x) }); b.style.paddingInlineStart = 20 + Math.min(4, x.l - base) * 16 + 'px'; return b; }) : [el('p', { className: 'note', textContent: 'no headings in this one.' })]));
   if ($('d-toc').open) return;
   $('d-toc').showModal(); $('toc-list').querySelector('.item.on:not(:first-child)')?.scrollIntoView({ block: 'center' });
 };
@@ -360,7 +369,7 @@ $('b-set').onclick = () => {
   $('stats').textContent = `${d.kind}${cur.meta.n > 200 && !doc_wide() ? `, about ${words.toLocaleString()} words` : ''}${d.from ? `, from ${new URL(d.from).hostname}` : ''}`;
   $('speed').textContent = `first screen ready in ${cur.ms < 10 ? cur.ms.toFixed(1) : Math.round(cur.ms)} ms, engine: ${engineName()}`; $('d-set').showModal();
 };
-$('gone').onclick = async () => { const m = cur.meta, d = cur.doc; $('d-set').close(); history.replaceState(null, '', '#'); home(); await bury(m.id, { id: m.id, gone: 1, sh: stamp(), ...(m.body && { body: m.body }) }); shelf(); changed(); toast(`removed ${m.title.slice(0, 40)}`, 'undo', async () => { delete m.body; delete m.got; m.sh = stamp(); mem.meta.set(m.id, m); mem.docs.set(m.id, d); shelf(); await saveMeta(m); await saveDoc(m.id, d).catch(() => 0); changed(); }); };
+$('gone').onclick = async () => { const m = cur.meta, d = cur.doc; $('d-set').close(); history.replaceState(null, '', '#'); home(); await bury(m.id, { id: m.id, gone: 1, sh: stamp(), ...(m.body && { body: m.body }) }); shelf(); changed(); toast(`removed ${plainTitle(m.title).slice(0, 40)}`, 'undo', async () => { delete m.body; delete m.got; m.sh = stamp(); mem.meta.set(m.id, m); mem.docs.set(m.id, d); shelf(); await saveMeta(m); await saveDoc(m.id, d).catch(() => 0); changed(); }); };
 let tt; function toast(t, act, fn) { clearTimeout(tt); const b = $('toast'); b.replaceChildren(el('span', { textContent: t }), el('button', { textContent: act || 'ok', onclick: () => { b.hidden = true; fn?.(); } })); b.hidden = false; (document.querySelector('dialog[open]') || document.body).append(b); /* stays above an open sheet */ tt = setTimeout(() => { b.hidden = true; }, 7000); }
 
 art.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; const h = a.dataset.go ?? (a.getAttribute('href')?.[0] === '#' ? a.getAttribute('href').slice(1) : null); if (h == null) { a.target = '_blank'; a.rel = 'noopener noreferrer'; return; }
@@ -406,7 +415,7 @@ const LANG = [[/[\u0c00-\u0c7f]/, 'te-IN'], [/[\u0900-\u097f]/, 'hi-IN'], [/[\u0
 const langOf = t => LANG.find(x => x[0].test(t))?.[1] || (/^en/i.test(navigator.language) ? navigator.language : 'en-US');
 let S = null; const sayer = async () => S ||= await import('./say.js'); synth?.getVoices();
 const mute = n => n.nodeType === 1 && !plainTalk && ((n.localName === 'sup' && /^[\s[(]*(\d{1,3}|[a-z*\u2020\u2021])[\s\])]*$/i.test(n.textContent)) || (n.localName === 'a' && (n.dataset.go || n.getAttribute('href')?.[0] === '#') && /^[[(]?\d{1,3}[\])]?$/.test(n.textContent.trim())));
-const words = n => n.nodeType === 3 ? n.data : mute(n) ? '' : /^(BR|LI|P)$/.test(n.nodeName) ? n.textContent + ' ' : n.querySelector?.('sup,a') ? [...n.childNodes].map(words).join('') : n.textContent;
+const words = n => n.nodeType === 3 ? n.data : n.dataset?.tex ? ' ' + plainTex(n.dataset.tex).replace(/[{}_]/g, ' ').replace(/\^/g, ' to the ') + ' ' : mute(n) ? '' : /^(BR|LI|P)$/.test(n.nodeName) ? n.textContent + ' ' : n.querySelector?.('sup,a,.tex') ? [...n.childNodes].map(words).join('') : n.textContent;
 const own = e => { const t = [...e.childNodes].filter(n => !/^(UL|OL|P|TABLE|PRE)$/.test(n.nodeName)).map(words).join('').replace(/\s+/g, ' ').trim(); return plainTalk || !S ? t : S.spoken(t); };
 const parts = s => [...s.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,dd,dt')].filter(e => !e.hidden && e.textContent.trim());
 const level = e => +/^H([1-6])$/.exec(e.nodeName)?.[1] || 0;

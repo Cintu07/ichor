@@ -15,7 +15,7 @@
     if (a.localName === 'img') { const src = a.currentSrc || a.src; if (src) b.setAttribute('src', src); if (a.naturalWidth && a.naturalWidth < 24) b.setAttribute('width', a.naturalWidth); }
     else if (a.localName !== 'head' && a.parentElement?.localName !== 'head' && a.checkVisibility && !a.checkVisibility() && !a.closest('details,math,svg')) b.setAttribute('hidden', '');
   }
-  for (const e of copy.querySelectorAll('script,style,noscript,iframe,template,link')) e.remove();
+  for (const e of copy.querySelectorAll('script:not([type^="math/tex"]),style,noscript,iframe,template,link')) e.remove();
   // some sites build the page from pieces the clone cannot see into. put their words back
   const roots = from.filter(e => e.shadowRoot && e.shadowRoot.textContent.trim().length > 200 && !/^(video|audio)$/.test(e.localName)).slice(0, 40);
   for (const r of roots) { const t = twins[from.indexOf(r)]; if (t && !t.textContent.trim()) { const d = document.createElement('div'); for (const n of r.shadowRoot.childNodes) if (!/^(STYLE|SCRIPT|LINK)$/.test(n.nodeName)) d.append(n.cloneNode(true)); t.append(d); } }

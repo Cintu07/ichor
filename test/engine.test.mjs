@@ -69,3 +69,11 @@ test('no pathological input takes seconds', () => {
     assert.ok(ms < 700, `${s.slice(0, 8)} took ${ms | 0} ms`);
   }
 });
+test('math is found, money is not', async () => {
+  const { splitTex, plainTex, plainTitle, md } = await import('../src/engine.js'); const got = s => splitTex(s).filter(x => typeof x !== 'string').map(x => x.t);
+  assert.deepEqual(got('class on $\\mathscr A_g$ and $\\mathscr M_g$'), ['\\mathscr A_g', '\\mathscr M_g']); assert.deepEqual(got('let $x$ be in $[0,1]$ and $n+1$, $k$th'), ['x', '[0,1]', 'n+1', 'k']); assert.deepEqual(got('\\(a^2\\) and \\[ b_1 \\] and $$c = d$$'), ['a^2', ' b_1 ', 'c = d']);
+  for (const s of ['it costs $5 and $10 now', '$5-$10', 'from $20 to $30 or US$40', 'echo $HOME_DIR/$USER', 'set $my_var and $other_var', '$PATH:$LD_LIBRARY_PATH', 'a \\(plain\\) word', '$ a $']) assert.deepEqual(got(s), [], s);
+  assert.equal(plainTitle('The order on $\\mathscr A_g$, $\\alpha \\leq \\frac{1}{2}$'), 'The order on A_g, α≤1/2'); assert.equal(plainTex('\\mathbb{R}^{n}'), '{R}^{n}');
+  const h = md('a $x_i * y_i$ and `$z_1$` and _yes_\n\n$$\n- a_1\n= b\n$$\n\n- item $a^*$ and $b^*$\n'); assert.match(h, /<span class="tex">x_i \* y_i<\/span>/); assert.match(h, /<code>\$z_1\$<\/code>/); assert.match(h, /<em>yes<\/em>/); assert.match(h, /<span class="tex d">\n- a_1\n= b\n<\/span>/); assert.match(h, /a\^\*<\/span> and/); assert.ok(!/<em>.*b\^/.test(h));
+  assert.match(md('$<img src=x onerror=1>_1$'), /&lt;img/); const t = Date.now(); for (const s of ['$a'.repeat(30000), '\\('.repeat(30000), '$$'.repeat(30000) + 'x', '\\['.repeat(20000)]) md(s); assert.ok(Date.now() - t < 2500, 'slow ' + (Date.now() - t));
+});

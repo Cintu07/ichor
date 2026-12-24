@@ -7,6 +7,7 @@ a quiet reader for anything readable. one codebase: a web page, and an installab
 it looks like a library card. every document gets its own small drawing, which starts as a faint sketch and is inked in as you read.
 
 - opens epub, pdf, docx, odt, pptx, fb2, rtf, html, markdown, text, csv, json, notebooks, subtitles, comics and code
+- draws math written as tex (`$x^2$`), in notes, web pages and titles
 - opens links, and strips the page down to the article
 - reads aloud with the best voice on the device, and skips citations, footnote marks, page numbers and reference lists
 - keeps lines you select, with one button to copy them all
@@ -60,6 +61,7 @@ first-screen time is measured from the file's bytes being in memory to text laid
 | `src/library.js` | the backup and sync panel |
 | `src/pack.js` | zip writer, backup and restore |
 | `src/sync.js` | locks, drawings as keys, the sync client |
+| `src/math.js` | finds math and has temml (vendored, mit) draw it. loads only when there is some |
 | `src/say.js` | what to leave out when reading aloud, and which voice is best |
 | `extension/` | the chrome extension. `python3 extension/pack.py` makes `extension.zip` |
 | `art/doodles.mjs` | the drawings, as points. writes `src/doodles.js` |

@@ -12,6 +12,31 @@ export function safeUrl(u) {
   return !m || /^(https?|mailto|tel)$/i.test(m[1]) ? u : '#';
 }
 
+/* ---------- math ----------
+   finds tex between $ $, $$ $$, \( \) and \[ \]. prices and shell names use the same sign, so what is inside has to look like math. */
+
+const TEX = /\\\[([\s\S]{1,4000}?)\\\]|\\\(([\s\S]{1,1500}?)\\\)|\$\$([\s\S]{1,4000}?)\$\$|(?<![\\$\w])\$(?![\s$])((?:\\[\s\S]|[^$\\]){1,1500}?)(?<!\s)\$(?![\d$])/g;
+const mathy = t => /\\[a-zA-Z]|[\^=]|[A-Za-z0-9})]_/.test(t) ? !/\n\s*\n/.test(t) && !/^[A-Z][A-Z0-9_]{2,}(?![({\\^])/.test(t) && !/^[a-z]{2,}(?:_[a-z]{2,})+\b/.test(t) : /^[A-Za-z]'{0,2}$/.test(t) || (/^[\w\s<>+\-*/|()[\],.:;!']+$/.test(t) && /[\w<>]/.test(t) && !/[A-Za-z]{3,}/.test(t));
+// a plain string with nothing in it comes back as one piece
+export function splitTex(s) {
+  if (!/\$|\\[([]/.test(s)) return [s]; const out = []; let at = 0;
+  for (const m of s.matchAll(TEX)) {
+    const d = m[1] ?? m[3], t = d ?? m[2] ?? m[4]; if (!mathy(t)) continue;
+    if (m.index > at) out.push(s.slice(at, m.index)); out.push({ t, d: d != null, raw: m[0] }); at = m.index + m[0].length;
+  }
+  if (at < s.length || !out.length) out.push(s.slice(at)); return out;
+}
+export const hasTex = s => splitTex(s).some(x => typeof x !== 'string');
+const texSpan = (t, d) => `<span class="tex${d ? ' d' : ''}">${esc(t)}</span>`;
+const SIGNS = Object.fromEntries('alpha α beta β gamma γ delta δ epsilon ε varepsilon ε zeta ζ eta η theta θ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π rho ρ sigma σ tau τ upsilon υ phi φ varphi φ chi χ psi ψ omega ω Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Phi Φ Psi Ψ Omega Ω infty ∞ times × cdot · pm ± leq ≤ le ≤ geq ≥ ge ≥ neq ≠ ne ≠ approx ≈ sim ~ to → rightarrow → mapsto ↦ in ∈ subset ⊂ cup ∪ cap ∩ partial ∂ nabla ∇ sum ∑ prod ∏ int ∫ ell ℓ hbar ℏ otimes ⊗ oplus ⊕ forall ∀ exists ∃ ldots … dots … cdots … log log ln ln exp exp sin sin cos cos max max min min det det dim dim lim lim'.split(' ').reduce((a, x, i, l) => i % 2 ? a : [...a, [x, l[i + 1]]], []));
+// tex as one plain line, for titles and for reading aloud
+export function plainTex(t) {
+  let s = t.replace(/\\(?:mathscr|mathcal|mathbb|mathbf|mathrm|mathfrak|mathsf|mathit|boldsymbol|operatorname|text|textbf|textit|textrm|mbox|overline|bar|hat|tilde|widetilde|widehat|vec|left|right|big|Big|displaystyle|rm|bf|it|cal)\*?(?![a-zA-Z])\s*/g, '').replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)').replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2');
+  s = s.replace(/\\([a-zA-Z]+)\s*/g, (_, n) => SIGNS[n] ? (SIGNS[n].length > 1 ? ` ${SIGNS[n]} ` : SIGNS[n]) : ` ${n} `).replace(/\\[,;:!> ]/g, ' ').replace(/\\([{}$%&#_|])/g, '$1');
+  return s.replace(/~/g, ' ').replace(/\s+/g, ' ').trim();
+}
+export const plainTitle = t => splitTex(t).map(x => typeof x === 'string' ? x : plainTex(x.t).replace(/[{}]/g, '')).join('');
+
 /* ---------- inline markdown ---------- */
 
 const KEEP = new Set('b i em strong sub sup kbd mark small del ins br'.split(' '));
@@ -23,6 +48,8 @@ export function inline(src, refs) {
   const held = [];
   const hold = h => '\u0001' + (held.push(h) - 1) + '\u0002';
   let s = src;
+  // math goes first, so the _ and * inside it are left alone. code goes before math
+  if (/\$[^\s$]|\$\$|\\[([]/.test(s)) s = s.split(/((`+)(?:[\s\S]*?[^`])\2(?!`))/).map((x, i) => i % 3 === 0 ? splitTex(x).map(b => typeof b === 'string' ? b : hold(texSpan(b.t, b.d))).join('') : i % 3 === 1 ? x : '').join('');
   if (/[`\\<]/.test(s)) s = s.replace(TOKENS, (m, tick, code, ch, auto, close, tag, attrs) => {
     if (tick) return hold('<code>' + esc(code.replace(/\n/g, ' ').replace(/^ (.*[^ ].*) $/, '$1')) + '</code>');
     if (ch) return hold(esc(ch));
@@ -95,6 +122,13 @@ function blocks(L, refs, depth, tight) {
       for (i++; i < N && !end.test(L[i]); i++) body.push(m[1] ? L[i].replace(new RegExp(`^ {0,${m[1].length}}`), '') : L[i]);
       i++; out += pre(body.join('\n'), m[3]); continue;
     }
+    if (MATH.test(l)) {
+      // a formula on its own lines. it may hold lines that look like lists or headings
+      let j = i, all = l; const end = /^\s*\$\$/.test(l) ? /\$\$\s*[.,;]?\s*$/ : /^\s*\\\[/.test(l) ? /\\\]\s*[.,;]?\s*$/ : /\\end\{[a-z]+\*?\}\s*[.,;]?\s*$/;
+      while (!(end.test(all) && all.trim().length > 4) && j + 1 < N && j - i < 80) all += '\n' + L[++j];
+      const b = /^\s*(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|(\\begin\{[\s\S]+\\end\{[a-z]+\*?\}))\s*[.,;]?\s*$/.exec(all);
+      if (b && !(b[1] || '').includes('$$')) { out += `<p>${texSpan(b[1] ?? b[2] ?? b[3], true)}</p>`; i = j + 1; continue; }
+    }
     if (/^(?: {4}|\t)/.test(l)) {
       const body = [];
       while (i < N && (/^(?: {4}|\t)/.test(L[i]) || blank(L[i]))) body.push(L[i++].replace(/^(?: {4}|\t)/, ''));
@@ -131,7 +165,8 @@ function blocks(L, refs, depth, tight) {
   }
   return out;
 }
-const starts = l => RE.head.test(l) || RE.fence.test(l) || RE.hr.test(l) || RE.quote.test(l) || /^ {0,3}(?:[-*+]|1[.)])[ \t]+\S/.test(l);
+const MATH = /^ {0,3}(?:\$\$|\\\[|\\begin\{(?:equation|align|gather|multline|eqnarray|aligned|cases|[bpv]?matrix)\*?\})/;
+const starts = l => MATH.test(l) || RE.head.test(l) || RE.fence.test(l) || RE.hr.test(l) || RE.quote.test(l) || /^ {0,3}(?:[-*+]|1[.)])[ \t]+\S/.test(l);
 
 function list(L, i, refs, depth) {
   const first = RE.item.exec(L[i]), ord = /\d/.test(first[2]), mark = first[2].slice(-1), items = [];
