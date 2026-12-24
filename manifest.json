@@ -1,0 +1,13 @@
+{
+  "name": "ichor", "short_name": "ichor", "description": "reads anything you throw at it, cleanly.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#6b1420", "theme_color": "#6b1420", "categories": ["books", "productivity"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": { "action": "share", "method": "POST", "enctype": "multipart/form-data", "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["*/*"] }] } },
+  "file_handlers": [{ "action": "./", "accept": {
+    "application/epub+zip": [".epub"], "application/pdf": [".pdf"], "text/markdown": [".md", ".markdown"], "text/plain": [".txt", ".srt", ".vtt"], "text/csv": [".csv", ".tsv"], "text/html": [".html", ".htm"],
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"], "application/x-ipynb+json": [".ipynb"], "application/x-fictionbook+xml": [".fb2"], "application/vnd.comicbook+zip": [".cbz"] } }]
+}

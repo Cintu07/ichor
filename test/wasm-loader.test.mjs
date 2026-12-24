@@ -1,0 +1,10 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { loadWasm, render, engineName } from '../src/engine.js';
+// a 1 kb module written in c with the same exports as engine/blood, to test the js half of the contract without blood installed.
+const STUB = 'AGFzbQEAAAABFANgAn9/AX9gAn9/AGAEf39/fwF/AwQDAAECBAUBcAEBAQUDAQBCBgkBfwFBsIiEAgsHMAQGbWVtb3J5AgALYmxvb2RfYWxsb2MAAApibG9vZF9mcmVlAAEIaWNob3JfbWQAAgrGBANCAEEAIAFBACgCoIiAgABqQX9qQQAgAWtxIgEgASAAaiIAIABBgICAAksiABs2AqCIgIAAQQAgAUGwiICAAGogABsLJwACQCAAQbCIgIAAayIAQQAoAqCIgIAATw0AQQAgADYCoIiAgAALC9gDAQZ/QQAhBAJAAkACQCABQQNPDQBBhIiAgAAhBUGAiICAACEGQQAhBwwBCyAALQAAIQgCQCABQQdHDQBBfyEGIAhB/wFxQdIARg0CC0GOiICAAEGEiICAACAIQf8BcUEjRiIIGyEFQYmIgIAAQYCIgIAAIAgbIQYgCEEBdCEHCwJAIAYtAAAiCEUNACAGQQFqIQlBACEGA0AgAiAGaiAIOgAAIAkgBmohCCAGQQFqIgQhBiAILQAAIggNAAsLAkACQCAHIAFJDQAgBCEGDAELIAQgAWohCQJAAkAgASAHa0EDcSIGDQAgByEIDAELIAchCANAIAIgBGogACAIai0AADoAACAEQQFqIQQgCEEBaiEIIAZBf2oiBg0ACwsgCSAHayEGIAcgAWtBfEsNACAAIAhqIQAgAiAEaiEBIAkgB2sgBGshB0EAIQQDQCABIARqIgggACAEaiIJLQAAOgAAIAhBAWogCUEBai0AADoAACAIQQJqIAlBAmotAAA6AAAgCEEDaiAJQQNqLQAAOgAAIAcgBEEEaiIERw0ACwsgBS0AACIERQ0AIAVBAWohCANAIAIgBmogBDoAACAGQQFqIQYgCC0AACEEIAhBAWohCCAEDQALCyAGCwsbAQBBgAgLFDxwPgA8L3A+ADxoMT4APC9oMT4AAD8EbmFtZQAKCXN0dWIud2FzbQEMAwACYmEBAmJmAgFtBxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEAOAlwcm9kdWNlcnMBDHByb2Nlc3NlZC1ieQEMVWJ1bnR1IGNsYW5nETE4LjEuMyAoMXVidW50dTEpACwPdGFyZ2V0X2ZlYXR1cmVzAisPbXV0YWJsZS1nbG9iYWxzKwhzaWduLWV4dA==';
+test('wasm door: bad modules are refused, a good one is used, a refusal falls back to js', async () => {
+  assert.equal(await loadWasm(new Uint8Array([1, 2, 3])), false); assert.equal(engineName(), 'js');
+  assert.equal(await loadWasm(Buffer.from(STUB, 'base64')), true); assert.equal(engineName(), 'blood (wasm)');
+  assert.equal(render({ k: 'md', s: 'héllo *x*' }), '<p>héllo *x*</p>');       // the stub does no inline work, so this came from wasm
+  assert.equal(render({ k: 'md', s: 'R *it* ' }), '<p>R <em>it</em></p>');      // the stub refuses this one
+  assert.equal(render({ k: 'md', s: 'a *x*' }, { r: 'u' }), '<p>a <em>x</em></p>'); // reference links stay on js
+});

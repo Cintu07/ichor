@@ -1,0 +1,42 @@
+/// markdown in, html out, over the wasm c abi. the caller owns both buffers.
+/// `src/engine.js` (`loadWasm`) is the other half of this contract.
+namespace ichor
+
+/// returned when the html did not fit in `out`, or `src` was not utf-8. the page then uses its js path.
+pub const REFUSED: u32 = 0xffff_ffff
+
+pub fn write_html(src: [u8], mut out: [u8]) -> u32 {
+    let text = try { std.text.from_utf8_slice(src)? } catch { std.Malformed => return REFUSED }
+    // `heading_ids: false` because the page finds headings by text. raw html stays escaped (`unsafe_html` is false).
+    let html = md.to_html_with(text, md.Options { heading_ids: false })
+    let bytes: [u8] = html
+    let n = bytes.len
+    if n > out.len { return REFUSED }
+    for i: u64 in 0..n { out[i] = bytes[i] }
+    n.to_u32()
+}
+
+@export("ichor_md")
+pub fn ichor_md(src: [u8], mut out: [u8]) -> u32 { write_html(src, mut out) }
+
+/// keeps the export alive: a cdylib rooted at a function closes only over what that function calls.
+@export("ichor_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 1 {
+        let src: [u8; 1] = [35u8]
+        let out: [u8; 64] = [0u8; 64]
+        return ichor_md(src, mut out)
+    }
+    0
+}
+
+test "renders a heading" {
+    let out: [u8; 64] = [0u8; 64]
+    let n = write_html("# ok", mut out)
+    assert std.text.from_utf8_slice(out[0..n.to_u64()])?.contains("ok</h1>")
+}
+
+test "refuses a buffer that is too small" {
+    let out: [u8; 4] = [0u8; 4]
+    assert write_html("# a longer heading", mut out) == REFUSED
+}

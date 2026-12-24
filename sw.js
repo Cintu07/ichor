@@ -1,0 +1,20 @@
+// offline copy of the app. serve from cache at once, refresh the cache behind it.
+const V = 'ichor-1', CORE = ['./', 'index.html', 'src/app.js', 'src/engine.js', 'src/import.js', 'src/samples.js', 'manifest.json', 'icons/icon.svg', 'icons/192.png'];
+addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => skipWaiting())));
+addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('ichor-') && x !== V && x !== 'ichor-shared').map(x => caches.delete(x)))).then(() => clients.claim())));
+addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (u.origin !== location.origin) return;
+  if (e.request.method === 'POST' && u.pathname.endsWith('/share')) return e.respondWith(share(e.request));
+  if (e.request.method !== 'GET' || u.pathname.endsWith('/fetch')) return;
+  e.respondWith((async () => {
+    const c = await caches.open(V), hit = await c.match(e.request, { ignoreSearch: true });
+    const net = fetch(e.request).then(r => { if (r.ok && r.status === 200) c.put(u.origin + u.pathname, r.clone()); return r; });
+    if (hit) { e.waitUntil(net.catch(() => 0)); return hit; } return net;
+  })());
+});
+async function share(req) {
+  const f = await req.formData(), c = await caches.open('ichor-shared'); let i = 0;
+  for (const x of f.getAll('files')) if (x.size) await c.put('shared/' + i++, new Response(x, { headers: { 'x-name': encodeURIComponent(x.name) } }));
+  const t = f.get('url') || f.get('text') || ''; if (!i && t) await c.put('shared/0', new Response((/https?:\/\/\S+$/.exec(t.trim()) || [t])[0]));
+  return Response.redirect('./?shared=1', 303);
+}

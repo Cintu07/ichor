@@ -1,0 +1,10 @@
+/// `ichor`: the markdown engine of the ichor reader, as one freestanding wasm module.
+Package {
+    name: "ichor"
+    src: "."
+    toolchain: "0.0.22"
+    deps: [Dep { name: "md", source: .Blood, caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["ichor_*"] }
+}

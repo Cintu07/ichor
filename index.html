@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ichor</title>
+<meta name="claude:search" content="ichor is a light reader app. open or paste a book, pdf, web page, markdown, code or table and read it as clean text, with themes, contents, search and saved position. the home screen is an oxblood shelf of book covers that fill up like liquid as you read. an e-reader, epub reader, pdf reflow and reader mode in one.">
+<meta name="description" content="reads anything you throw at it, cleanly.">
+<meta name="theme-color" content="#6b1420">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="modulepreload" href="src/engine.js">
+<style>
+/* oxblood field, white page, one red. no web fonts: the best text face on each device is already there. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#181315);--ink:light-dark(#241a1b,#e2d6d4);--soft:light-dark(#76605f,#a59190);--line:light-dark(#ece0df,#33282b);--tint:light-dark(#f8f1f0,#211a1c);--field:light-dark(#6b1420,#4d0f1a);--on:#ffe9e6;--hot:light-dark(#b01f30,#f08d89);--mark:light-dark(#ffdcd6,#6d2a31);
+--kw:light-dark(#a3223a,#e78a8f);--st:light-dark(#3d6b3f,#a3bf8f);--nu:light-dark(#8a4b12,#dba878);--co:light-dark(#857170,#8f7c7b);--fu:light-dark(#2f5a86,#93b5d6);
+--serif:Charter,"Bitstream Charter","Iowan Old Style","Source Serif 4","Noto Serif",Cambria,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,"Roboto Mono",monospace;
+--face:var(--serif);--fs:19px;--lh:1.62;--w:34em}
+:root[data-theme=light],:root[data-paper=page]{color-scheme:light}:root[data-theme=dark],:root[data-paper=night]{color-scheme:dark}
+:root[data-paper=page]{color-scheme:light}
+:root[data-paper=wave]{color-scheme:dark;--bg:#1f1f28;--ink:#dcd7ba;--soft:#9c9a8b;--line:#363646;--tint:#282833;--field:#2d3348;--on:#e6e1c8;--hot:#8eabe0;--mark:#3b4a6b;--kw:#b39ad0;--st:#a3bf7a;--nu:#d99ab0;--co:#85837a;--fu:#8eabe0}
+:root[data-paper=moss]{color-scheme:dark;--bg:#2b3339;--ink:#d8cbb0;--soft:#a5afa5;--line:#435058;--tint:#333c43;--field:#3f5146;--on:#eee3cb;--hot:#aecb87;--mark:#4f6150;--kw:#e88a8c;--st:#aecb87;--nu:#dba0bd;--co:#929f94;--fu:#86c0b5}
+:root[data-paper=void]{color-scheme:dark;--bg:#000;--ink:#c9c1c0;--soft:#938786;--line:#241d1e;--tint:#120e0f;--field:#2c0a10}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%;scrollbar-color:var(--line) transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;min-height:44px;min-width:44px;padding:0 12px;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}[hidden]{display:none!important}
+svg{display:block}a{color:var(--hot)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#home .top{background:var(--field);color:var(--on);padding:max(28px,6vh) 0 34px}
+.in{max-width:1080px;margin:0 auto;padding-inline:20px}
+#home h1{font:700 clamp(44px,11vw,76px)/.95 var(--serif);letter-spacing:-.03em;margin:0}
+#home h1+p{margin:10px 0 24px;font-size:18px;max-width:36em}
+.take{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;max-width:640px}
+.take textarea{grid-column:1/-1;resize:none;height:88px;border:0;border-radius:10px;padding:14px 16px;font-size:16px;line-height:1.45;background:color-mix(in srgb,var(--on) 12%,transparent);color:var(--on)}
+.take textarea::placeholder{color:color-mix(in srgb,var(--on) 78%,transparent);opacity:1}
+.take textarea:focus-visible,.top button:focus-visible{outline-color:var(--on)}
+.take button{border-radius:10px;font-weight:600;min-height:50px;padding-inline:22px}
+#pick{background:var(--on);color:#5a0f1a}:root[data-paper=wave] #pick{color:#1f2433}:root[data-paper=moss] #pick{color:#26332b}
+#read-it{background:color-mix(in srgb,var(--on) 20%,transparent)}
+#say{min-height:24px;margin:12px 0 -12px;font-size:15px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(134px,25vw),1fr));gap:24px 14px;padding-block:28px 20px}
+.book{position:relative}
+.cover{display:flex;flex-direction:column;position:relative;width:100%;aspect-ratio:2/3;padding:12px 11px;border-radius:3px 7px 7px 3px;overflow:hidden;text-align:start;color:#fff8f4;background:var(--a);isolation:isolate;transition:transform .18s}
+.cover:active{transform:scale(.97)}
+.cover b{font:600 15px/1.2 var(--serif);display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;flex:none}
+.cover span{font-size:13px;margin-top:auto}
+.cover i{position:absolute;z-index:-1;inset:auto 0 0;height:var(--p);background:var(--b);transition:height .5s}
+.cover i::before{content:"";position:absolute;inset:-7px 0 auto;height:8px;background:var(--b);-webkit-mask:var(--wave) 0 0/56px 8px;mask:var(--wave) 0 0/56px 8px;--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 8' preserveAspectRatio='none'%3E%3Cpath d='M0 8V4C9 4 10 0 21 0S34 6 42 6 50 4 56 4V8Z'/%3E%3C/svg%3E")}
+.book small{display:block;margin-top:7px;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fine{color:var(--soft);font-size:14px;padding-bottom:48px;max-width:1080px}.fine p{max-width:60ch;margin:0 0 6px}
+#drop{position:fixed;inset:12px;z-index:20;border:3px dashed var(--on);border-radius:18px;background:var(--field);color:var(--on);display:grid;place-content:center;font:700 32px var(--serif)}
+</style>
+<main id="home">
+  <div class="top"><div class="in">
+    <h1>ichor</h1>
+    <p>reads anything you throw at it. books, pdfs, web pages, notes, code.</p>
+    <div class="take">
+      <textarea id="paste" aria-label="paste text or a copied page" placeholder="paste text, or a whole copied page"></textarea>
+      <button id="pick">open a file</button><button id="read-it">read</button>
+      <input id="file" type="file" multiple hidden>
+    </div>
+    <p id="say" role="status"></p>
+  </div></div>
+  <div class="in shelf" id="shelf"></div>
+  <div class="in fine"><p id="formats">opens epub, pdf, docx, odt, pptx, fb2, rtf, html, markdown, text, csv, json, notebooks, subtitles, comics (cbz) and most code. everything stays on this device.</p></div>
+</main>
+<div id="drop" hidden>let go to read</div>
+
+<style>
+#bar{position:fixed;inset:0 0 auto;z-index:5;display:flex;align-items:center;gap:2px;padding:4px max(6px,calc(50vw - 540px));background:var(--bg);border-bottom:1px solid var(--line);transition:transform .22s}
+#bar.up{transform:translateY(-100%)}#bar:focus-within{transform:none}
+#bar b{flex:1;font:600 15px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:var(--soft)}
+#bar button{display:grid;place-items:center;border-radius:10px;padding:0}#bar button:active{background:var(--tint)}
+#prog{position:fixed;inset:auto 0 0;height:3px;z-index:5}#prog i{display:block;height:100%;width:100%;background:var(--hot);transform-origin:0 0;transform:scaleX(0)}
+#left{position:fixed;inset:auto 14px 12px auto;z-index:4;font-size:13px;color:var(--soft);background:var(--bg);padding:3px 9px;border-radius:9px;border:1px solid var(--line);transition:opacity .22s}#left.up{opacity:0}
+#art{max-width:calc(var(--w) + 44px);margin:0 auto;padding:84px 22px 40vh;font:var(--fs)/var(--lh) var(--face);overflow-wrap:break-word}
+#art.wide{max-width:min(1080px,100%)}#art.pages{max-width:min(980px,100%);padding-inline:0}
+#art section{content-visibility:auto;scroll-margin-top:64px;display:flow-root}
+#art section.live{content-visibility:visible}
+#art .title{margin:0 0 1.6em}#art .title h1{margin:0}#art .title p{margin:.5em 0 0;color:var(--soft);font:15px var(--sans)}
+#art h1,#art h2,#art h3,#art h4,#art h5,#art h6{line-height:1.18;text-wrap:balance;margin:1.9em 0 .6em;scroll-margin-top:72px;letter-spacing:-.012em}
+#art h1{font-size:1.75em}#art h2{font-size:1.4em}#art h3{font-size:1.17em}#art h4,#art h5,#art h6{font-size:1em}
+#art section.first>:first-child{margin-top:0}#art section.ch{padding-top:3.2em}
+#art p{margin:0 0 1em;text-wrap:pretty}#art ul,#art ol{margin:0 0 1em;padding-inline-start:1.35em}#art li{margin:.28em 0}#art li>p{margin:0 0 .5em}#art li::marker{color:var(--soft)}
+#art .task{list-style:none;margin-inline-start:-1.35em;padding-inline-start:1.7em;position:relative}#art .task::before{content:"";position:absolute;left:.1em;top:.38em;width:.82em;height:.82em;border:1.5px solid var(--soft);border-radius:.22em}#art .task.done::before{background:var(--hot);border-color:var(--hot)}
+#art blockquote{margin:1.3em 0;padding-inline-start:1.3em;color:var(--soft);font-style:italic}#art blockquote em{font-style:normal}#art blockquote>:last-child{margin-bottom:0}
+#art img{max-width:100%;height:auto;border-radius:4px;vertical-align:middle}#art img.full{display:block;margin:0 auto 14px;border-radius:0}#art img.gone{display:inline-block;padding:.5em .8em;background:var(--tint);color:var(--soft);font-size:.85em}
+#art hr{border:0;margin:2.2em auto;width:5em;height:7px;background:var(--line);-webkit-mask:var(--w8) 0/40px 7px;mask:var(--w8) 0/40px 7px;--w8:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 7'%3E%3Cpath d='M0 3.5C10-1 10-1 20 3.5S30 8 40 3.5' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3C/svg%3E");background:var(--soft)}
+#art code{font-family:var(--mono);font-size:.84em;background:var(--tint);padding:.12em .34em;border-radius:.3em}
+#art pre{margin:1.3em 0;padding:1em 1.1em;background:var(--tint);border-radius:9px;overflow-x:auto;line-height:1.55;tab-size:4}#art pre code{background:none;padding:0;white-space:pre;overflow-wrap:normal}
+#art pre.file{background:none;margin:0;padding:0 0 0;border-radius:0}#art pre.out{background:none;border:1px solid var(--line)}
+#art pre i{font-style:normal}.kw{color:var(--kw)}.st{color:var(--st)}.nu{color:var(--nu)}.co{color:var(--co)}.fu{color:var(--fu)}
+#art .scroll{overflow-x:auto;margin:1.3em 0}#art .grid{margin:0}#art table{border-collapse:collapse;font:.84em/1.45 var(--sans);font-variant-numeric:tabular-nums}#art .grid table{table-layout:fixed}#art th,#art td{padding:.55em .8em .55em 0;text-align:start;vertical-align:top;border-bottom:1px solid var(--line)}#art th{font-weight:650}#art .r{text-align:end}#art .c{text-align:center}
+#art mark,::highlight(find){background:var(--mark);color:inherit}
+#art .pg{position:relative;width:100%;margin:0 auto 14px;background:#fff}#art .pg canvas{display:block;width:100%;height:100%}:root[data-paper=wave] .pg,:root[data-paper=moss] .pg{filter:brightness(.88)}
+dialog{border:0;padding:0;color:var(--ink);background:var(--bg);width:min(440px,100vw);max-width:100vw;max-height:min(78dvh,680px);margin:auto auto 0;border-radius:18px 18px 0 0;overscroll-behavior:contain;border:1px solid var(--line)}dialog::backdrop{background:#0006}
+@media(min-width:700px){dialog{margin:60px max(12px,calc(50vw - 540px)) auto auto;border-radius:14px}}
+dialog header{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:8px 6px 4px 20px;font-weight:650;z-index:1}
+#toc-list button,#hits button{display:block;width:100%;text-align:start;padding:10px 20px;border-radius:0;line-height:1.35}#toc-list button:hover,#hits button:hover{background:var(--tint)}#toc-list .on{color:var(--hot);font-weight:600}
+#hits button{font-size:15px;color:var(--soft)}#hits b{color:var(--ink);background:var(--mark)}#q{width:100%;border:0;border-radius:10px;background:var(--tint);padding:12px 14px;font-size:16px}.pad{padding:4px 20px 20px}
+.set{display:grid;grid-template-columns:5.2em minmax(0,1fr);align-items:center;gap:4px 10px;margin:8px 0;font-size:15px}.set>span:first-child{color:var(--soft)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;border-radius:10px;background:var(--tint);padding:0 8px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#papers button{flex:none;width:44px;border-radius:50%;padding:0;border:1px solid var(--line);font:600 16px var(--serif)}#papers [aria-pressed=true]{outline:2px solid var(--hot);outline-offset:2px;background:var(--pb);color:var(--pi)}
+.info{font-size:14px;color:var(--soft);border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.info p{margin:0 0 4px}.info button{color:var(--hot);padding:0;text-align:start}
+#toast{position:fixed;left:50%;bottom:26px;translate:-50% 0;z-index:30;background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 6px 4px 16px;display:flex;align-items:center;gap:6px;font-size:15px;max-width:92vw;min-height:44px}#toast button{font-weight:650}
+@media print{#bar,#prog,#left,#toast{display:none!important}#art{padding:0;max-width:none}#art section{content-visibility:visible}}
+</style>
+<div id="read" hidden>
+  <div id="bar">
+    <button id="back" aria-label="back to shelf"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <b id="name"></b>
+    <button id="b-toc" aria-label="contents"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h7"/></svg></button>
+    <button id="b-find" aria-label="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button id="b-set" aria-label="look and settings"><span style="font:600 19px var(--serif)">aa</span></button>
+  </div>
+  <article id="art"></article>
+  <div id="left"></div>
+  <div id="prog"><i></i></div>
+</div>
+<dialog id="d-toc" aria-label="contents"><header>contents<button data-x>close</button></header><div id="toc-list"></div></dialog>
+<dialog id="d-find" aria-label="search"><header>search<button data-x>close</button></header><div class="pad"><input id="q" type="search" placeholder="find in this document" autocomplete="off" enterkeyhint="search"></div><div id="hits"></div></dialog>
+<dialog id="d-set" aria-label="look and settings"><header>look<button data-x>close</button></header><div class="pad">
+  <div class="set"><span>paper</span><span class="seg" id="papers"></span></div>
+  <div class="set"><span>face</span><span class="seg" id="faces"></span></div>
+  <div class="set"><span>size</span><span class="seg" id="s-fs"></span></div>
+  <div class="set"><span>width</span><span class="seg" id="s-w"></span></div>
+  <div class="set"><span>spacing</span><span class="seg" id="s-lh"></span></div>
+  <div class="set" id="views" hidden><span>show</span><span class="seg" id="s-view"></span></div>
+  <div class="info"><p id="stats"></p><p id="speed"></p><button id="gone">remove from shelf</button></div>
+</div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
