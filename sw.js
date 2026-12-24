@@ -1,7 +1,12 @@
 // offline copy of the app. serve from cache at once, refresh the cache behind it.
-const V = 'ichor-1', CORE = ['./', 'index.html', 'src/app.js', 'src/engine.js', 'src/import.js', 'src/samples.js', 'manifest.json', 'icons/icon.svg', 'icons/192.png'];
-addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => skipWaiting())));
-addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('ichor-') && x !== V && x !== 'ichor-shared').map(x => caches.delete(x)))).then(() => clients.claim())));
+const V = 'ichor-2', CORE = ['./', 'index.html', 'src/app.js', 'src/engine.js', 'src/import.js', 'src/samples.js', 'src/doodles.js', 'src/look.js', 'fonts/hand.woff2', 'fonts/mono.woff2', 'fonts/read-400-normal.woff2', 'fonts/read-400-italic.woff2', 'fonts/read-600-normal.woff2', 'manifest.json', 'icons/icon.svg', 'icons/192.png'];
+addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => skipWaiting())));
+addEventListener('activate', e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(x => x.startsWith('ichor-') && x !== V && x !== 'ichor-shared'); for (const x of old) await caches.delete(x);
+  await clients.claim();
+  // the first release could not refresh itself, so its open pages are reloaded once from here
+  if (old.includes('ichor-1')) for (const c of await clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => 0);
+})()));
 addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (u.origin !== location.origin) return;
   if (e.request.method === 'POST' && u.pathname.endsWith('/share')) return e.respondWith(share(e.request));

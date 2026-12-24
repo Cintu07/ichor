@@ -2,9 +2,18 @@
 
 live at [ichor-reader.vercel.app](https://ichor-reader.vercel.app)
 
-a light reader for anything readable. one codebase: a web page, and an installable app on android, ios, windows, mac, linux and chromeos.
+a quiet reader for anything readable. one codebase: a web page, and an installable app on android, ios, windows, mac, linux and chromeos.
 
-the whole app is about 37 kb gzipped with zero dependencies. pdf.js (vendored, 1.8 mb) loads only when a pdf is opened.
+it looks like a library card. every document gets its own small drawing, which starts as a faint sketch and is inked in as you read.
+
+- opens epub, pdf, docx, odt, pptx, fb2, rtf, html, markdown, text, csv, json, notebooks, subtitles, comics and code
+- opens links, and strips the page down to the article
+- reads aloud with the voices already on the device
+- keeps lines you select, with one button to copy them all
+- remembers your place, works offline, keeps the screen awake while reading
+- uploads nothing, and has no account
+
+the page is 33 kb of gzipped code with zero dependencies, plus 13 kb for file importers when needed and 88 kb of fonts, cached after the first visit. pdf.js (vendored, 1.8 mb) loads only when a pdf is opened.
 
 ## run
 
@@ -41,7 +50,9 @@ first-screen time is measured from the file's bytes being in memory to text laid
 |---|---|
 | `src/engine.js` | text to html, splitting, highlighting. no dom, runs in node |
 | `src/import.js` | html, epub, docx, odt, pptx, fb2, rtf, ipynb, cbz, pdf. loaded on demand |
-| `src/app.js` | shelf, reader, storage, panels |
+| `src/app.js` | shelf, reader, storage, kept lines, reading aloud |
+| `art/doodles.mjs` | the drawings, as points. writes `src/doodles.js` |
+| `fonts/` | nanum pen script, sometype mono, literata. all under the open font license |
 | `lib/pull.js` | the link fetcher, with private addresses blocked |
 | `api/fetch.js`, `vercel.json` | vercel |
 | `server.mjs` | the same thing on your own machine |
@@ -61,7 +72,7 @@ ichor_md(src_ptr, src_len, out_ptr, out_cap) -> bytes written, or 0xffffffff if 
 sh engine/blood/build.sh   # compiles, runs its tests, compares it with the js engine, then switches the page over
 ```
 
-if the module is missing or traps, the page goes back to js by itself. "aa" shows which engine is running.
+if the module is missing or traps, the page goes back to js by itself. "look" shows which engine is running.
 
 ## safety
 

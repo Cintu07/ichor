@@ -1,47 +1,43 @@
 export const SAMPLES = [
 ['start here.md', `# start here
 
-this is a sample. open any of the three on the shelf, then throw your own files at it.
+hello. this is a sample, so scroll it, poke it, then take it off the shelf.
 
-ichor turns every format into the same clean page. a book, a pdf, a pasted article and a readme all get the same type, the same width and the same controls.
+ichor turns whatever you give it into the same quiet page. a novel, a pdf from college, an article full of ads, a readme. same letters, same width, nothing else on the screen.
 
-## getting things in
+## putting things in
 
-- **open a file** with the button, or drop one anywhere on the window.
-- **paste a page.** on any website select all, copy, then paste here. menus and ads get stripped.
-- **paste raw text or markdown.** it opens the moment it lands.
+press the round button. open a file, paste what you copied, or give it a link. on a computer you can also drop a file anywhere.
 
-## moving around
+## watch the corner
+
+every document gets a drawing. it starts as a faint sketch, and the pen goes over it as you read. when the drawing is done, so are you.
+
+## things worth knowing
+
+- **listen** reads aloud from where you are, with the voice already on your device.
+- **select any line** and press *keep this line*. kept lines wait under contents.
+- **find** searches the whole thing, not just this screen.
+- close it whenever you like. it opens again at the same spot.
+- it works with no internet once you have opened it one time.
+
+> nothing you open here is uploaded. there is no account to make.
+
+## if you have a keyboard
 
 | key | what it does |
 |---|---|
-| j, k or space | scroll |
+| j, k, space | move |
 | t | contents |
-| / | search |
+| / | find |
+| l | listen |
 | + and - | text size |
-| p | next paper |
+| p | change the paper |
 | esc | back to the shelf |
-
-## the shelf
-
-covers fill up as you read. a full cover means a finished book, and ichor reopens each one at the line you left.
-
-> everything stays in this browser. nothing is uploaded, and there is no account.
-
-## why it feels instant
-
-only the screen you can see is laid out. the rest waits until you scroll near it, so a note and a 5 mb book open at about the same speed.
-
-\`\`\`js
-show(first_screen)     // only what you can see
-idle(fill_the_rest)    // then catch up
-\`\`\`
-
-open **aa** to change the paper, the face and the spacing. the time the last open took is written at the bottom of that panel.
-`],
+`, 'cat'],
 ['dot.asm', `; float dot(const float *a, const float *b, size_t n)
 ; sysv abi: rdi = a, rsi = b, rdx = n (a multiple of 32), result in xmm0
-; sample file
+; a sample
 
 global dot
 section .text
@@ -78,7 +74,7 @@ dot:
     vhaddps xmm0, xmm0, xmm0        ; 2 to 1
     vzeroupper
     ret
-`],
+`, 'beetle'],
 ['planets.csv', `planet,diameter km,day hours,year days,kind
 mercury,4879,4222.6,88.0,rock
 venus,12104,2802.0,224.7,rock
@@ -88,4 +84,4 @@ jupiter,142984,9.9,4331,gas giant
 saturn,120536,10.7,10747,gas giant
 uranus,51118,17.2,30589,ice giant
 neptune,49528,16.1,59800,ice giant
-`]];
+`, 'planet']];
