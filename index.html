@@ -35,29 +35,33 @@ svg{display:block}.dd{fill:none;stroke:var(--pen);stroke-width:2.1;stroke-lineca
 </head>
 <body>
 <style>
-#home{max-width:720px;margin:0 auto;padding-bottom:130px}
-.top{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 0}.top h1{font:400 34px/1 var(--hand);color:var(--pen);margin:0}.top button{padding:0 12px;margin-right:-12px}
-#hero{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:max(320px,46vh);padding:16px 24px 26px;text-align:center}
-#hero .dd{width:132px;height:132px}#hero b{font:400 38px/1 var(--hand);margin-top:20px;max-width:14em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#hero span{color:var(--soft);margin-top:8px}
-#hero.new .dd{width:104px;height:104px}#hero.new b{font:400 17px/1.3 var(--mono);margin-top:16px}
-#hero:active .dd,#plus:active .dd{transform:scale(.95)}.dd{transition:transform .15s}
-#shelf{border-block:3px double var(--line)}
-.row{display:grid;grid-template-columns:var(--side) minmax(0,1fr) 92px;width:100%;min-height:104px;text-align:start;color:var(--ink)}.row+.row{border-top:1px solid var(--line)}
-.row>*{padding:15px 12px 13px}.row>:first-child{padding-inline-start:20px;color:var(--soft);font-size:13px}.row>*+*{border-inline-start:1px solid var(--line)}
-.row b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:400 28px/1.08 var(--hand);padding-top:.12em;overflow-wrap:anywhere;color:var(--pen)}.row small{display:block;font-size:13px;color:var(--soft);margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .pic{display:grid;place-items:center;padding:8px}.pic .dd{width:58px;height:58px}
-@media(hover:hover){.row:hover{background:var(--tint)}}
+#home{max-width:680px;margin:0 auto;padding:0 20px calc(104px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 0 6px}.top h1{font:400 34px/1 var(--hand);color:var(--pen);margin:0}.top div{display:flex;gap:22px}
+#now{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:20px;width:100%;padding:26px 0 30px;text-align:start}#now .dd{width:112px;height:112px}
+#now b{font:400 32px/1.12 var(--hand);margin:5px 0 7px}#now small{display:block;color:var(--soft);font-size:13px}
+#now b,.row b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding:.08em 0 .16em;color:var(--pen)}
+#look-for{display:block;width:100%;height:52px;margin:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;font-size:16px;outline:0;appearance:none}#look-for:focus{box-shadow:inset 0 -2px var(--pen)}
+#shelf h2{display:flex;justify-content:space-between;align-items:center;margin:0;min-height:44px;padding-top:12px;border-top:3px double var(--line);font:400 13px/1.4 var(--mono);color:var(--soft)}#shelf .row+h2{margin-top:22px}#shelf h2 button{min-height:44px;margin:-10px 0;text-decoration:underline;text-underline-offset:.3em}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-top:1px solid var(--line)}
+.row .open{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:16px;text-align:start;padding:12px 0}.row .dd{width:56px;height:56px;display:block}
+.row b{font:400 25px/1.12 var(--hand)}.row small{display:block;font-size:13px;color:var(--soft);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .more{align-self:stretch;text-align:end;letter-spacing:.12em;color:var(--soft)}
+.dd{transition:transform .15s}button:active>.dd,button:active .pic .dd{transform:scale(.95)}
+@media(hover:hover){.row .open:hover b,#now:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}.row .more:hover{color:var(--pen)}}
+#dock{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);text-align:center}
+#plus{width:100%;height:80px;display:grid;place-content:center;justify-items:center}#plus .dd{width:62px;height:62px}#plus span{display:none}
+#home.empty #dock{inset:0;top:70px;border:0;display:grid}#home.empty #plus{height:100%}#home.empty #plus .dd{width:132px;height:132px}#home.empty #plus span{display:block;margin-top:18px;font-size:16px;color:var(--ink)}
+#install{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;border-block:1px solid var(--line);color:var(--soft)}#home.empty #install{position:relative;z-index:4}
 #b-back{font-size:13px;padding:0 12px;text-decoration:underline;text-underline-offset:.3em}
-#install{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 20px;border-bottom:1px solid var(--line);color:var(--soft)}
-#plus{position:fixed;left:50%;bottom:18px;translate:-50% 0;z-index:3;width:78px;height:78px;display:grid;place-items:center;background:radial-gradient(var(--bg) 62%,transparent 70%)}#plus .dd{width:64px;height:64px}
 #drop{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-content:center;justify-items:center;font:400 36px var(--hand);color:var(--pen)}
 </style>
-<main id="home">
+<main id="home" class="empty">
   <div class="top"><h1>ichor</h1><div><button id="h-safe">keep safe</button><button id="h-look">look</button></div></div>
-  <button id="hero"></button>
+  <button id="now" hidden></button>
+  <input id="look-for" type="search" aria-label="find on your shelf" placeholder="find on your shelf" autocomplete="off" hidden>
   <div id="shelf"></div>
   <div id="install" hidden><span>put it on your home screen</span><button id="do-install">install</button></div>
-  <button id="plus" aria-label="add something to read"></button>
+  <div id="dock"><button id="plus"></button></div>
 </main>
 <div id="drop" hidden>let go to read</div>
 
@@ -102,6 +106,9 @@ dialog header{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;
 .sheet{list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(4,1fr);margin:0;padding:0;border-top:1px solid var(--line)}.sheet li{counter-increment:n;position:relative;display:grid;justify-items:center;padding:14px 2px 8px;border-inline-start:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--pen)}.sheet li:nth-child(4n+1){border-inline-start:0}.sheet li:before{content:counter(n);position:absolute;left:7px;top:4px;font-size:11px;color:var(--soft)}.sheet .dd{width:46px;height:46px}.sheet small{font-size:11px;color:var(--soft)}
 #t-fix{align-items:center}#fix-word{flex:2;margin:0;padding:6px 16px;font-size:13px;line-height:1.3;color:var(--soft)}
 #art .tex.d{display:block;overflow-x:auto;overflow-y:hidden;padding:.25em 0}#art math{font-size:1.06em}sub,sup{font-size:.62em;line-height:0}
+dialog header>button{flex:none}#item-name{overflow-wrap:anywhere;line-height:1.15;padding:6px 0}
+#art.strip{max-width:800px;padding-inline:0}#art.strip .card{margin-inline:0}#art.strip img.full{width:100%;height:100%;margin:0;display:block;color:transparent}#art.strip section{margin:0;padding:0}#art.strip .wait{background:var(--tint)}
+.again{width:100%;min-height:180px;background:var(--tint);padding:20px}#turn{display:flex;border-block:3px double var(--line);margin:40px 0}#turn button{flex:1;font:14px var(--mono);min-height:76px}#turn button+button{border-inline-start:1px solid var(--line)}#turn .go{font:400 26px var(--hand)}#turn button:disabled{opacity:.5}
 .info{border-top:1px solid var(--line);padding:12px 20px 16px;color:var(--soft);font-size:13px}.info p{margin:0}.info button{font-size:14px;color:var(--hot);margin-top:4px}
 #toast{position:fixed;left:50%;bottom:76px;translate:-50% 0;z-index:30;background:var(--pen);color:var(--bg);border-radius:10px;padding:2px 4px 2px 16px;display:flex;align-items:center;gap:4px;width:max-content;max-width:92vw}#toast button{color:inherit;padding:0 14px;text-decoration:underline;text-underline-offset:.25em}
 @media print{#bar,#tools,#toast{display:none!important}#art{padding:0;max-width:none}#art section{content-visibility:visible}}
@@ -126,6 +133,7 @@ dialog header{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;
   <div class="set"><span>lines</span><div class="seg" id="s-lh"></div></div>
   <div class="set" id="views" hidden><span>show</span><div class="seg" id="s-view"></div></div>
   <div class="info" id="about"><p id="stats"></p><p id="speed"></p><button id="broken">this looks broken</button><br><button id="gone">take it off the shelf</button></div></dialog>
+<dialog id="d-item" aria-label="this document"><header><span id="item-name"></span><button data-x>close</button></header><div id="item"></div></dialog>
 <dialog id="d-voice" aria-label="voice"><header>voice<button data-x>close</button></header>
   <div class="set"><span>skip</span><div class="seg"><button id="skip-on">citations, notes</button><button id="skip-off">nothing</button></div></div><div id="voices"></div></dialog>
 <dialog id="d-safe" aria-label="your library"><header>your library<button data-x>close</button></header><div id="safe"></div></dialog>

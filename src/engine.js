@@ -272,7 +272,7 @@ export function splitMd(src, refs) {
     if (s.includes('#')) for (const m of s.matchAll(MARKS)) {
       const f = m[1] || m[4];
       if (f) open = !open ? f : f[0] === open[0] && f.length >= open.length && m[1] ? '' : open;
-      else if (!open) toc.push({ t: strip(inline(m[3], refs)), l: m[2].length, c: chunks.length });
+      else if (!open) toc.push({ t: strip(inline(m[3], refs).replace(/<span class="tex[^"]*">([\s\S]*?)<\/span>/g, (_, t) => `$${t}$`)), l: m[2].length, c: chunks.length });
     }
     chunks.push({ k: 'md', s, n: s.length }); at = end;
   }

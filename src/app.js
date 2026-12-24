@@ -66,13 +66,14 @@ const near = new IntersectionObserver(es => { for (const e of es) if (e.isInters
 
 const chunksOf = d => cur.view === 'pages' ? d.dims.map((x, i) => ({ k: 'page', p: i + 1, r: x, n: 1800 })) : d.chunks;
 function guess(c) {
+  if (cur?.doc.strip) { const r = c.r || cur.ratio || [2, 3]; return Math.min(innerWidth, 800) * r[1] / r[0]; }
   const w = Math.min(innerWidth - 44, look.w * look.fs), line = look.fs * look.lh;
   if (c.k === 'page') return Math.min(innerWidth, 980) * c.r[1] / c.r[0] + 14;
   if (c.h) return c.h * (c.k === 'code' ? look.fs * 1.3 : look.fs * 2.1);
   return Math.max(line, c.n / (w / (look.fs * .47)) * line * 1.22);
 }
 function shell(i) {
-  const c = cur.chunks[i], s = document.createElement('section'); s.dataset.n = i; s.style.containIntrinsicSize = `auto ${guess(c) | 0}px`;
+  const c = cur.chunks[i], s = document.createElement('section'); s.dataset.n = i; s.style.containIntrinsicSize = `auto ${guess(c) | 0}px`; if (cur.doc.strip) s.style.aspectRatio = (c.r || cur.ratio || [2, 3]).join('/');
   if (c.ch) s.className = 'ch'; if (!i) s.classList.add('first');
   shells[i] = s; return s;
 }
@@ -81,6 +82,7 @@ function fill(s) {
   if (s.dataset.full || !cur) return; s.dataset.full = 1; near.unobserve(s);
   const c = cur.chunks[s.dataset.n];
   if (c.k === 'page') return page(s, c);
+  if (cur.doc.strip) return frame(s, c);
   s.innerHTML = render(c, cur.doc.refs);
   // the card on top already says the title, so do not say it twice
   if (s.dataset.n === '0') { const h = s.firstElementChild; if (h && /^H[12]$/.test(h.tagName) && same(h.textContent, cur.meta.title)) h.hidden = true; }
@@ -96,6 +98,56 @@ function maths(s) {
 }
 // a title as nodes, so x_2 comes out with a small 2
 const rich = t => splitTex(t).flatMap(b => typeof b === 'string' ? [b] : plainTex(b.t).split(/([_^](?:\{[^{}]*\}|.))/).filter(Boolean).map(x => /^[_^]./.test(x) ? el(x[0] === '_' ? 'sub' : 'sup', { textContent: x.slice(1).replace(/[{}]/g, '') }) : x.replace(/[{}]/g, '')));
+/* ---------- picture stories ----------
+   the picture you are looking at always goes first, then the ones after it, so scrolling never has to wait.
+   on a slow line only two load at a time, because ten at once means none of them finishes. */
+
+let lane = null;
+function frame(s, c) {
+  const im = el('img', { className: 'full', alt: `page ${+s.dataset.n + 1}`, decoding: 'async', referrerPolicy: 'no-referrer' }); s.append(im); s.classList.add('wait');
+}
+const addressOf = c => /src="([^"]+)"/.exec(c.s)?.[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'") || '';
+function runStrip() { lane = { token: mounted, on: 0, cap: 2, state: [], tries: [], bad: 0, good: 0 }; pump(); }
+function pump() {
+  const L = lane; if (!L || !cur?.doc.strip || L.token !== mounted) return; const N = cur.chunks.length, here = Math.min(N - 1, cur.at?.c ?? cur.meta.c ?? 0);
+  while (L.on < L.cap) {
+    let i = here; while (i < N && L.state[i]) i++; if (i >= N) { i = here - 1; while (i >= 0 && L.state[i]) i--; if (i < 0) break; }
+    grab(L, i, Math.abs(i - here) < 3);
+  }
+}
+function grab(L, i, soon) {
+  shellsTo(Math.min(cur.chunks.length, i + 1)); fill(shells[i]); const s = shells[i], im = s.querySelector('img'), c = cur.chunks[i], t = performance.now(); if (!im) { L.state[i] = 2; return; }
+  L.state[i] = 1; L.on++; im.fetchPriority = soon ? 'high' : 'low';
+  const free = () => { L.on--; pump(); };
+  im.onload = () => {
+    im.onload = im.onerror = null; if (L.token !== mounted) return; L.state[i] = 2; L.good++; s.classList.remove('wait');
+    if (im.naturalWidth) { c.r = [im.naturalWidth, im.naturalHeight]; if (!cur.ratio) { cur.ratio = c.r; for (const o of shells) if (o && !cur.chunks[o.dataset.n].r) { o.style.containIntrinsicSize = `auto ${guess(cur.chunks[o.dataset.n]) | 0}px`; o.style.aspectRatio = c.r.join('/'); } } s.style.aspectRatio = c.r.join('/'); cur.learned = true; }
+    const ms = performance.now() - t; L.cap = ms < 700 ? Math.min(6, L.cap + 1) : ms > 3000 ? 2 : L.cap; free();
+  };
+  im.onerror = () => {
+    im.onload = im.onerror = null; if (L.token !== mounted) return; const n = L.tries[i] = (L.tries[i] || 0) + 1; im.removeAttribute('src');
+    if (n < 4) { setTimeout(() => { if (L.token === mounted) { L.state[i] = 0; pump(); } }, 700 * n * n); return free(); }
+    L.bad++; s.classList.remove('wait'); const b = el('button', { className: 'again', textContent: 'this picture did not load. tap to try again', onclick: () => { b.remove(); im.hidden = false; L.tries[i] = 0; L.state[i] = 0; s.classList.add('wait'); pump(); } }); im.hidden = true; s.append(b);
+    if (!L.good && L.bad === 2) toast('this site keeps its pictures for its own pages.', cur.doc.from ? 'open it there' : 'ok', () => cur?.doc.from && window.open(cur.doc.from, '_blank', 'noopener')); free();
+  };
+  im.src = addressOf(c);
+}
+// the next chapter is fetched while you finish this one, so it opens at once
+let ahead = null;
+function peekAhead() { const u = cur?.doc.next; if (!u || ahead?.u === u || cur.meta.p < .5) return; ahead = { u, doc: fetchDoc(u).catch(() => null) }; ahead.doc.then(d => { if (d?.strip) for (const c of d.chunks.slice(0, 2)) Object.assign(new Image(), { referrerPolicy: 'no-referrer', fetchPriority: 'low', src: addressOf(c) }); }); }
+async function turn(u) {
+  const old = cur.meta, b = $('turn'); if (b) b.querySelectorAll('button').forEach(x => { x.disabled = true; }); toast('opening');
+  const have = [...mem.meta.values()].find(m => m.url === u); if (have) { location.hash = 'r-' + have.id; return; }
+  let d = ahead?.u === u ? await ahead.doc : null; ahead = null; try { d ||= await fetchDoc(u); } catch (e) { b?.querySelectorAll('button').forEach(x => { x.disabled = false; }); return toast(e.message, 'open it there', () => window.open(u, '_blank', 'noopener')); }
+  if (cur?.meta !== old) return; $('toast').hidden = true; const m = await add(d, performance.now()); m.d = old.d; saveMeta(m);
+  // one story takes one place on the shelf: the chapter you are on
+  if (!linesOf(old).length) await bury(old.id, { id: old.id, gone: 1, sh: stamp(), ...(old.body && { body: old.body }) }); changed();
+}
+function turns() {
+  $('turn')?.remove(); const { next, prev } = cur.doc; if (!cur.doc.strip || !(next || prev)) return;
+  art.append(el('div', { id: 'turn' }, ...(prev ? [el('button', { textContent: 'previous chapter', onclick: () => turn(prev) })] : []), ...(next ? [el('button', { className: 'go', textContent: 'next chapter', onclick: () => turn(next) })] : [])));
+}
+
 async function page(s, c) {
   const id = cur.meta.id, box = el('div', { className: 'pg' }); box.style.aspectRatio = c.r.join('/'); s.append(box);
   try {
@@ -111,13 +163,14 @@ function mount(doc, meta, t0 = performance.now()) {
   $('home').hidden = true; $('read').hidden = false;
   cur = { doc, meta, view: meta.view || doc.view || 'text' }; away = null; seen = null; calm = 0; nudged = false; $('b-back').hidden = true; cur.chunks = chunksOf(doc);
   cur.sum = [0]; for (const c of cur.chunks) cur.sum.push(cur.sum[cur.sum.length - 1] + c.n);
-  art.className = cur.view === 'pages' ? 'pages' : doc.wide ? 'wide' : '';
+  art.className = cur.view === 'pages' ? 'pages' : doc.wide ? 'wide' : doc.strip ? 'strip' : ''; cur.ratio = doc.strip ? doc.chunks.find(c => c.r)?.r : null;
   document.title = plainTitle(meta.title);
   const at = Math.min(meta.c || 0, Math.max(0, cur.chunks.length - 1));
   art.append(card(doc, meta));
   shellsTo(Math.min(cur.chunks.length, at + 6));
   for (let i = at, h = 0; i < made && h < innerHeight * 1.1; i++) { h += guess(cur.chunks[i]); fill(shells[i]); }
   meta.c || meta.f ? go(at, meta.f || 0) : scrollTo(0, 0);
+  $('b-find').hidden = $('b-say').hidden = doc.kind === 'comic' || doc.kind === 'image'; if (!synth) $('b-say').hidden = true; if (doc.strip) runStrip();
   void art.offsetHeight;                                   // force layout so the number below is honest
   const ms = performance.now() - t0; cur.ms = ms;
   // everything after this line happens once the first screen is already up
@@ -129,13 +182,14 @@ function rest(token) {
   while (made < cur.chunks.length && performance.now() < end) shellsTo(Math.min(cur.chunks.length, made + 60));
   if (made < cur.chunks.length) return void setTimeout(rest, 0, token);
   for (const s of shells) if (!s.dataset.full) near.observe(s);
+  turns();
   if (cur.view !== 'pages' && cur.chunks.length < 3000) idle(token, 0); // so the browser's own find works too
 }
 const later = window.requestIdleCallback || (f => setTimeout(f, 30, { timeRemaining: () => 4 }));
 const idle = (token, i) => later(t => { if (token !== mounted) return; while (i < shells.length && t.timeRemaining() > 2) fill(shells[i++]); if (i < shells.length) idle(token, i); });
 const lines = d => { const n = d.chunks.reduce((a, c) => a + (c.h || 0), 0) - (d.kind === 'table'); return `${n.toLocaleString()} ${d.kind === 'table' ? 'row' : 'line'}${n === 1 ? '' : 's'}`; };
 const label = k => ({ markdown: 'note', notebook: 'lab', transcript: 'talk' })[k] || k;
-const same = (a, b) => a.replace(/\s+/g, ' ').trim().toLowerCase() === b.trim().toLowerCase();
+const bare = s => s.replace(/\$/g, '').replace(/\s+/g, ' ').trim().toLowerCase(), same = (a, b) => bare(a) === bare(b);
 const cell = (tag, cls, ...kids) => el(tag, { className: cls }, ...kids);
 function card(d, m) {
   const pic = cell('div', 'pic'); pic.innerHTML = draw(m.d, 1); const n = cur.chunks.length;
@@ -143,7 +197,7 @@ function card(d, m) {
   return cell('dl', 'card', cell('dt', '', 'title'), cell('dd', '', el('h1', {}, ...rich(m.title))), pic, ...(from ? [cell('dt', 'ln', 'from'), cell('dd', 'ln w', from)] : []), cell('dt', 'ln', label(d.kind)), cell('dd', 'ln w', long));
 }
 function unmount() {
-  if (!cur) return; if (fix && !fix.hold) endFix(); settle(); keep(); if (!fix) changed(); cur.pdf?.then(p => p.destroy(), () => 0); near.disconnect(); art.textContent = ''; urls.forEach(URL.revokeObjectURL); urls = []; hush(); awake?.release?.(); awake = null; kept.clear?.(); shells = []; made = 0; mounted++; cur = null; $('hits').textContent = ''; $('q').value = ''; globalThis.CSS?.highlights?.delete('find');
+  if (!cur) return; if (fix && !fix.hold) endFix(); if (cur.learned && !fix) { cur.learned = false; tx('docs', 'readwrite', s => s.put(cur.doc, cur.meta.id)).catch(() => 0); } lane = null; settle(); keep(); if (!fix) changed(); cur.pdf?.then(p => p.destroy(), () => 0); near.disconnect(); art.textContent = ''; urls.forEach(URL.revokeObjectURL); urls = []; hush(); awake?.release?.(); awake = null; kept.clear?.(); shells = []; made = 0; mounted++; cur = null; $('hits').textContent = ''; $('q').value = ''; globalThis.CSS?.highlights?.delete('find');
 }
 
 const TOP = 66;
@@ -167,8 +221,8 @@ function tick() {
   if (!cur) return; const p = where(), m = cur.meta, max = root.scrollHeight - innerHeight, total = cur.sum[cur.sum.length - 1] || 1;
   let x = (cur.sum[p.c] + (cur.chunks[p.c]?.n || 0) * p.f) / total; const screen = Math.min(1, innerHeight / Math.max(1, root.scrollHeight - innerHeight * .4));
   if (max < 8 || scrollY >= max - innerHeight * .32) x = 1; else x = Math.min(1, x / Math.max(.05, 1 - screen * .9));
-  cur.at = { ...p, x }; if (Math.abs(m.p - shown) > .004 || (m.p === 1 && shown !== 1)) { shown = m.p; $('prog').innerHTML = draw(m.d, m.p); }
-  const min = Math.ceil(total * (1 - x) / 1250); $('mins').textContent = cur.view === 'pages' ? `${Math.min(p.c + 1, cur.chunks.length)} of ${cur.chunks.length}` : x >= 1 ? 'the end' : doc_wide() ? `${Math.round(x * 100)}%` : `${span(min)} left`;
+  cur.at = { ...p, x }; if (cur.doc.strip) { pump(); peekAhead(); } if (Math.abs(m.p - shown) > .004 || (m.p === 1 && shown !== 1)) { shown = m.p; $('prog').innerHTML = draw(m.d, m.p); }
+  const min = Math.ceil(total * (1 - x) / 1250); $('mins').textContent = cur.view === 'pages' ? `${Math.min(p.c + 1, cur.chunks.length)} of ${cur.chunks.length}` : x >= 1 ? 'the end' : cur.doc.kind === 'comic' ? `${Math.min(p.c + 1, cur.chunks.length)} of ${cur.chunks.length}` : doc_wide() ? `${Math.round(x * 100)}%` : `${span(min)} left`;
 }
 const doc_wide = () => cur.doc.wide || cur.doc.kind === 'comic' || cur.doc.kind === 'image';
 function keep() { clearTimeout(saveAt); if (cur) saveMeta(cur.meta); }
@@ -210,7 +264,7 @@ const HINT = $('say').textContent, say = t => { $('say').textContent = t || HINT
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 async function add(doc, t0, open = true, part = false, id = newId()) {
   if (!doc.chunks.length && !doc.dims) throw Error('that is empty. nothing to read.');
-  const n = doc.chunks.reduce((a, c) => a + c.n, 0), meta = { id, title: (doc.title || 'untitled').slice(0, 200), by: doc.by || '', kind: doc.kind, n, at: Date.now(), c: 0, f: 0, x: 0, p: 0, ink: newInk(), sh: stamp(), d: pickDrawing(), ...(doc.wide && { w: lines(doc) }) };
+  const n = doc.chunks.reduce((a, c) => a + c.n, 0), meta = { id, title: (doc.title || 'untitled').slice(0, 200), by: doc.by || '', kind: doc.kind, n, at: Date.now(), c: 0, f: 0, x: 0, p: 0, ink: newInk(), sh: stamp(), d: pickDrawing(), ...(doc.wide && { w: lines(doc) }), ...((doc.strip || doc.kind === 'comic') && { w: `${doc.chunks.length} pages` }), ...(doc.from && { url: doc.from }) };
   mem.docs.set(meta.id, doc); mem.meta.set(meta.id, meta);
   if (open) { $('d-add').close(); mount(doc, meta, t0); location.hash = 'r-' + meta.id; }
   if (!part) { saveMeta(meta); saveDoc(meta.id, doc).then(changed, full); guard(); }
@@ -266,10 +320,17 @@ async function openText(text, html) {
     $('paste').value = ''; say('');
   } catch (e) { say(''); toast(e.message); }
 }
-async function openLink(u) { say('fetching the page'); await add(await fetchDoc(u), performance.now()); $('paste').value = ''; say(''); }
+async function openLink(u) {
+  const known = () => [...mem.meta.values()].find(m => m.url === u); let d = null;
+  if (!known()) { say('fetching the page'); d = await fetchDoc(u); u = d.from || u; }
+  // the same link twice is the same document, so open the one that is already here
+  const m = known(); $('paste').value = ''; say(''); if (m) { $('d-add').close(); location.hash = 'r-' + m.id; return; }
+  await add(d, performance.now());
+}
 async function fetchDoc(u, loose) {
   let r; try { r = await fetch('fetch?url=' + encodeURIComponent(u)); } catch { r = null; }
   const from = r?.headers.get('x-ichor-url');
+  if (!from && /answered with (401|403|429|503)/.test(r?.headers.get('x-ichor-error'))) throw Error('that site turns away other apps. on a computer, the ichor chrome extension can save it. or open the page, select all, copy, and paste it here.');
   if (!from) throw Error(r && r.status !== 404 && r.status !== 405 && r.headers.get('x-ichor-error') || 'that link did not open. open the page, select all, copy, and paste it here.');
   const type = (r.headers.get('content-type') || '').split(';')[0], name = decodeURIComponent(new URL(from).pathname.split('/').pop() || '');
   if (/html/.test(type)) return (await heavy()).fromHtml(await r.text(), new URL(from).hostname, from, loose);
@@ -306,22 +367,35 @@ window.launchQueue?.setConsumer(async p => { if (p.files?.length) openFiles(awai
 
 /* ---------- shelf ---------- */
 
-const status = m => m.p >= 1 ? 'finished' : m.p > .01 ? `${span(Math.max(1, Math.ceil(m.n * (1 - m.p) / 1250)))} left` : m.w || /comic|image/.test(m.kind) ? m.w || '' : span(Math.max(1, Math.ceil(m.n / 1250)));
+const left = m => m.w || m.kind === 'image' ? m.w || '' : span(Math.max(1, Math.ceil(m.n / 1250)));
+const status = m => m.p >= 1 ? '' : m.p > .01 ? m.w ? `${Math.max(1, Math.round((1 - m.p) * 100))}% left` : `${span(Math.max(1, Math.ceil(m.n * (1 - m.p) / 1250)))} left` : left(m);
 const open = m => () => { location.hash = 'r-' + m.id; };
+const about = m => [KINDS[m.kind] || m.kind, m.by, status(m)].filter(Boolean).join(', ');
+const KINDS = { page: 'web page', markdown: 'note', text: 'text', notebook: 'lab', transcript: 'talk', epub: 'book', fb2: 'book', docx: 'document', odt: 'document', rtf: 'document', pptx: 'slides' };
+let showDone = false, query = '';
 function shelf() {
-  const all = [...mem.meta.values()].sort((a, b) => b.at - a.at), now = all.find(m => m.p > .01 && m.p < 1), hero = $('hero');
-  hero.className = now ? '' : 'new'; hero.innerHTML = now ? draw(now.d, now.p) : PLUS; hero.onclick = now ? open(now) : adding; $('plus').hidden = !now;
-  hero.append(el('b', {}, ...(now ? rich(now.title) : ['add something to read'])), ...(now ? [el('span', { textContent: `keep reading, ${status(now)}` })] : []));
-  $('shelf').hidden = !all.length;
-  $('shelf').replaceChildren(...all.filter(m => m !== now).map(m => {
-    const pic = cell('span', 'pic'); pic.innerHTML = draw(m.d, m.p || 0);
-    return el('button', { className: 'row', onclick: open(m) }, el('span', { textContent: label(m.kind) }), el('span', {}, el('b', {}, ...rich(m.title)), el('small', { textContent: [m.by, status(m)].filter(Boolean).join(', ') || 'not opened yet' })), pic);
-  }));
+  const all = [...mem.meta.values()].sort((a, b) => b.at - a.at), q = query.toLowerCase(), hits = q ? all.filter(m => `${plainTitle(m.title)} ${m.by}`.toLowerCase().includes(q)) : all;
+  const reading = hits.filter(m => m.p > .01 && m.p < 1), fresh = hits.filter(m => !(m.p > .01)), done = hits.filter(m => m.p >= 1), now = !q && reading[0];
+  $('home').className = all.length ? '' : 'empty'; $('look-for').hidden = all.length < 8 && !q;
+  $('now').hidden = !now; if (now) { $('now').innerHTML = draw(now.d, now.p); $('now').append(el('span', {}, el('small', { textContent: 'keep reading' }), el('b', {}, ...rich(now.title)), el('small', { textContent: about(now) }))); $('now').onclick = open(now); }
+  const row = m => { const pic = cell('span', 'pic'); pic.innerHTML = draw(m.d, m.p || 0); return cell('div', 'row', el('button', { className: 'open', onclick: open(m) }, pic, el('span', {}, el('b', {}, ...rich(m.title)), el('small', { textContent: about(m) }))), el('button', { className: 'more', ariaLabel: `more for ${plainTitle(m.title)}`, textContent: '...', onclick: () => more(m) })); };
+  const part = (name, list) => list.length ? [el('h2', {}, el('span', { textContent: name }), el('span', { textContent: list.length })), ...list.map(row)] : [];
+  $('shelf').replaceChildren(...part('also reading', reading.filter(m => m !== now)).map((x, i) => (i || now || !x.firstChild ? x : (x.firstChild.textContent = 'reading', x))), ...part('not started', fresh),
+    ...(done.length ? [el('h2', {}, el('button', { textContent: `${showDone || q ? 'hide' : 'show'} finished`, hidden: !!q, onclick: () => { showDone = !showDone; shelf(); } }), ...(q ? [el('span', { textContent: 'finished' })] : []), el('span', { textContent: done.length })), ...(showDone || q ? done.map(row) : [])] : []),
+    ...(q && !hits.length ? [el('p', { className: 'note', textContent: 'nothing on the shelf by that name.' })] : []));
+}
+$('look-for').oninput = e => { query = e.target.value.trim(); shelf(); };
+function more(m) {
+  const act = (t, f) => el('button', { className: 'item on', textContent: t, onclick: () => { $('d-item').close(); f(); } });
+  $('item-name').replaceChildren(...rich(m.title)); $('item').replaceChildren(el('p', { className: 'note', textContent: about(m) || 'finished' }), act('open', open(m)), ...(m.p < 1 ? [act('mark as finished', () => { m.ink = newInk().fill(255); m.p = 1; saveMeta(m); shelf(); changed(); })] : []), ...(m.url ? [act('open the original page', () => window.open(m.url, '_blank', 'noopener'))] : []), act('take it off the shelf', () => takeOff(m)));
+  $('d-item').showModal();
+}
+async function takeOff(m) {
+  const d = await peek(m.id); await bury(m.id, { id: m.id, gone: 1, sh: stamp(), ...(m.body && { body: m.body }) }); if (!cur) shelf(); changed();
+  toast(`removed ${plainTitle(m.title).slice(0, 40)}`, 'undo', async () => { delete m.body; delete m.got; m.sh = stamp(); mem.meta.set(m.id, m); if (!cur) shelf(); await saveMeta(m); if (d) await saveDoc(m.id, d).catch(() => 0); changed(); });
 }
 function adding() { say(''); $('d-add').showModal(); }
-// the small button steps in only when the big one is scrolled away, or is showing a book instead
-new IntersectionObserver(([e]) => { $('plus').hidden = $('hero').className === 'new' && e.isIntersecting; }, { rootMargin: '-60px 0px 0px' }).observe($('hero'));
-$('plus').innerHTML = PLUS; $('plus').onclick = adding;
+$('plus').innerHTML = PLUS; $('plus').append(el('span', { textContent: 'add something to read' })); $('plus').onclick = adding;
 let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('install').hidden = false; }); addEventListener('appinstalled', () => { $('install').hidden = true; });
 $('do-install').onclick = () => { ask?.prompt(); $('install').hidden = true; };
 function home() { unmount(); $('read').hidden = true; $('home').hidden = false; document.title = 'ichor'; shelf(); dress(); scrollTo(0, 0); }
@@ -346,7 +420,7 @@ $('b-toc').onclick = () => {
   $('toc-list').replaceChildren(
     ...(K.length ? [el('p', { className: 'note', textContent: 'lines you kept' }), ...K.map(k => el('div', { className: 'kept' }, el('button', { className: 'item', textContent: k.t, onclick: () => { $('d-toc').close(); if (cur.view === 'pages') return toast('switch to clean text to jump there.'); leap(k.c, 0, s => spot(s, k.t)); } }), el('button', { textContent: 'drop', onclick: () => { k.off = 1; k.s = stamp(); saveMeta(cur.meta); changed(); relight(); $('b-toc').click(); } }))),
       el('button', { className: 'item on', textContent: 'copy them all', onclick: () => navigator.clipboard.writeText(K.map(k => k.t).join('\n\n')).then(() => toast('copied'), () => toast('the browser blocked copying.')) }), el('p', { className: 'note', textContent: 'headings' })] : []),
-    ...(t.length ? t.map((x, i) => { const b = el('button', { textContent: /\\[a-z]|[_^]\{/i.test(x.t) ? plainTex(x.t).replace(/[{}$]/g, '') : x.t, className: 'item' + (i === on ? ' on' : ''), onclick: jump(x) }); b.style.paddingInlineStart = 20 + Math.min(4, x.l - base) * 16 + 'px'; return b; }) : [el('p', { className: 'note', textContent: 'no headings in this one.' })]));
+    ...(t.length ? t.map((x, i) => { const b = el('button', { textContent: plainTitle(x.t), className: 'item' + (i === on ? ' on' : ''), onclick: jump(x) }); b.style.paddingInlineStart = 20 + Math.min(4, x.l - base) * 16 + 'px'; return b; }) : [el('p', { className: 'note', textContent: 'no headings in this one.' })]));
   if ($('d-toc').open) return;
   $('d-toc').showModal(); $('toc-list').querySelector('.item.on:not(:first-child)')?.scrollIntoView({ block: 'center' });
 };
@@ -369,13 +443,13 @@ $('b-set').onclick = () => {
   $('stats').textContent = `${d.kind}${cur.meta.n > 200 && !doc_wide() ? `, about ${words.toLocaleString()} words` : ''}${d.from ? `, from ${new URL(d.from).hostname}` : ''}`;
   $('speed').textContent = `first screen ready in ${cur.ms < 10 ? cur.ms.toFixed(1) : Math.round(cur.ms)} ms, engine: ${engineName()}`; $('d-set').showModal();
 };
-$('gone').onclick = async () => { const m = cur.meta, d = cur.doc; $('d-set').close(); history.replaceState(null, '', '#'); home(); await bury(m.id, { id: m.id, gone: 1, sh: stamp(), ...(m.body && { body: m.body }) }); shelf(); changed(); toast(`removed ${plainTitle(m.title).slice(0, 40)}`, 'undo', async () => { delete m.body; delete m.got; m.sh = stamp(); mem.meta.set(m.id, m); mem.docs.set(m.id, d); shelf(); await saveMeta(m); await saveDoc(m.id, d).catch(() => 0); changed(); }); };
+$('gone').onclick = () => { const m = cur.meta; $('d-set').close(); history.replaceState(null, '', '#'); home(); takeOff(m); };
 let tt; function toast(t, act, fn) { clearTimeout(tt); const b = $('toast'); b.replaceChildren(el('span', { textContent: t }), el('button', { textContent: act || 'ok', onclick: () => { b.hidden = true; fn?.(); } })); b.hidden = false; (document.querySelector('dialog[open]') || document.body).append(b); /* stays above an open sheet */ tt = setTimeout(() => { b.hidden = true; }, 7000); }
 
 art.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; const h = a.dataset.go ?? (a.getAttribute('href')?.[0] === '#' ? a.getAttribute('href').slice(1) : null); if (h == null) { a.target = '_blank'; a.rel = 'noopener noreferrer'; return; }
   e.preventDefault(); const c = cur.doc.anchors?.[h]; if (c != null) return leap(c, 0, s => s.querySelector(`[data-i="${CSS.escape(h)}"]`));
   const slug = s => s.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-'), t = cur.doc.toc.find(x => slug(x.t) === decodeURIComponent(h).toLowerCase()); if (t) leap(t.c, 0, s => [...s.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(x => x.textContent.trim() === t.t.trim())); });
-art.addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = el('span', { className: 'gone', textContent: e.target.alt || 'image not available' }); s.className = 'gone'; e.target.replaceWith(s); } }, true);
+art.addEventListener('error', e => { if (e.target.tagName === 'IMG' && !cur?.doc.strip) { const s = el('span', { className: 'gone', textContent: e.target.alt || 'image not available' }); s.className = 'gone'; e.target.replaceWith(s); } }, true);
 
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]') || !cur) return;
@@ -458,7 +532,7 @@ const lettersIn = d => d.chunks.reduce((a, c) => a + c.n, 0);
 function waysFor(d) {
   const w = [], raw = d.assets?.['~raw'];
   if (raw) w.push(['everything on the page', async () => (await heavy()).fromHtml(await raw.text(), cur.meta.title, d.from, true)]);
-  if (d.from && /^page$/.test(d.kind)) w.push(['a fresh copy', () => fetchDoc(d.from)], ['a fresh copy, with everything', () => fetchDoc(d.from, true)]);
+  if (d.from && /^(page|comic)$/.test(d.kind)) w.push(['a fresh copy', () => fetchDoc(d.from)], ['a fresh copy, with everything', () => fetchDoc(d.from, true)]);
   if (d.assets?.pdf && !d.scan) w.push(['column by column', async () => (await heavy()).fromFile('a.pdf', await d.assets.pdf.arrayBuffer(), null, { columns: true })], ['read straight across', async () => (await heavy()).fromFile('a.pdf', await d.assets.pdf.arrayBuffer(), null, { across: true })]);
   return w;
 }
@@ -526,19 +600,14 @@ function warm() {
 dress();
 (async () => {
   const m = await tx('meta', 'readonly', s => s.getAll()).catch(() => null); for (const x of m || []) x.gone ? mem.gone.set(x.id, x) : mem.meta.set(x.id, x);
-  let seen = 0; try { seen = localStorage.ichorSeen; } catch { /* fine */ }
-  const old = [...mem.meta.values()].filter(x => x.sample);
-  if (seen !== '3' && (old.length || !mem.meta.size) && !mem.gone.size) {
-    for (const x of old) await drop(x.id);
-    const { SAMPLES } = await import('./samples.js');
-    const base = Date.now();
-    for (const [i, [n, s, pic]] of SAMPLES.entries()) { const k = await add(fromText(n, s), 0, false, false, 'sample' + (i + 1)); k.sample = 1; k.sh = [0, '']; k.at = base - i; k.d = NAMES.indexOf(pic); saveMeta(k); }
-  }
-  try { localStorage.ichorSeen = 3; } catch { /* fine */ }
+  // earlier versions put a few examples on the shelf. take them away, unless a line was kept in one
+  for (const x of [...mem.meta.values()]) if (x.sample) { if (linesOf(x).length) { delete x.sample; saveMeta(x); } else bury(x.id, { id: x.id, gone: 1, sh: stamp(), ...(x.body && { body: x.body }) }); }
   for (const x of mem.meta.values()) if (upgrade(x) | (x.d == null)) { x.d ??= pickDrawing(); saveMeta(x); }
   await route(); later(warm);
   document.documentElement.dataset.ready = 1;                    // tells the extension it can hand pages over
   if (await tx('docs', 'readonly', s => s.get('~sync')).catch(() => null)) later(async () => (await library()).resume());
+  // saves from before links were remembered
+  later(async () => { for (const m of mem.meta.values()) if (m.url === undefined && /^(page|pdf|comic|epub)$/.test(m.kind)) { const d = await peek(m.id); m.url = d?.from || ''; saveMeta(m); } });
   const shared = new URLSearchParams(location.search).has('shared');
   if (shared) { const c = await caches.open('ichor-shared'); for (const r of await c.keys()) { const x = await c.match(r); const n = decodeURIComponent(x.headers.get('x-name') || ''); await c.delete(r); n ? await openFiles([new File([await x.blob()], n)]) : await openText(await x.text()); } history.replaceState(null, '', './' + location.hash); }
   if (document.querySelector('meta[name=ichor-engine][content=blood]')) { const r = await fetch('engine/blood/ichor.wasm').catch(() => 0); if (r?.ok) await loadWasm(await r.arrayBuffer()); }

@@ -17,6 +17,54 @@ const tagOf = n => n.localName.toLowerCase();
 const forLayout = t => t.getAttribute('role') === 'presentation' || (t.querySelector('table') && !t.querySelector('th')) || [...t.querySelectorAll('td')].some(c => c.textContent.length > 700) || [...t.querySelectorAll('tr')].every(r => r.children.length < 2);
 const speck = n => ['width', 'height'].some(a => { const v = n.getAttribute(a); return v && /^\d+(px)?$/.test(v) && parseInt(v) < 24; });
 
+// many sites put a fake one pixel picture in src and the real address in a data field, and swap them while you scroll
+const FAKE = /^\s*(data:|about:|$)|(?:^|[\/_-])(blank|spacer|placeholder|loading|loader|lazy|pixel|transparent|dflazy)[\w-]*\.(gif|png|svg|jpe?g|webp)/i;
+const REAL = ['data-src', 'data-lazy-src', 'data-original', 'data-original-src', 'data-cfsrc', 'data-url', 'data-lazy', 'data-full', 'data-image', 'data-srcset', 'data-lazy-srcset', 'src', 'srcset'];
+function picture(n) {
+  for (const a of REAL) {
+    let v = n.getAttribute(a); if (!v || !(v = v.trim())) continue;
+    if (/srcset/.test(a) || /\s\d+(\.\d+)?[wx]\s*(,|$)/.test(v)) {           // several sizes: the smallest one that is still sharp on a phone
+      const c = v.split(/,\s+|,(?=https?:)/).map(x => x.trim().split(/\s+/)).map(([u, w]) => [u, parseFloat(w) * (/x$/.test(w || '') ? 800 : 1) || 0]).sort((x, y) => x[1] - y[1]); v = (c.find(x => x[1] >= 1000) || c[c.length - 1])[0];
+    }
+    if (!FAKE.test(v)) return v;
+  }
+  const no = n.nextElementSibling; return no?.localName === 'noscript' && no.querySelector('img') ? picture(no.querySelector('img')) : '';
+}
+
+/* ---------- picture stories ----------
+   a page that is a column of big pictures with next to no words is a comic, not an article */
+
+const BAD = /(^|[\s_-])(nav|menu|sidebar|footer|header|comments?|share|social|related|promo|ads?|avatar|logo|thumb(nail)?s?|cookie|banner)([\s_-]|$)/i;
+function comicOf(d, base) {
+  const full = u => { try { const x = new URL(u, base || undefined).href; return /^https?:/.test(x) ? x : ''; } catch { return ''; } }, groups = new Map();
+  for (const n of d.body.querySelectorAll('img')) {
+    const u = full(picture(n)); if (!u || speck(n)) continue; const link = n.closest('a[href]'); if (link && !/\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(link.getAttribute('href')) && !/^(#|javascript)/i.test(link.getAttribute('href'))) continue;
+    if (n.closest('nav,header,footer,aside')) continue;
+    let e = n; while (e.parentElement && e.parentElement !== d.body && e.parentElement.querySelectorAll('img').length < 2) e = e.parentElement;
+    let box = e.parentElement || d.body; if (BAD.test(`${box.getAttribute('class') || ''} ${box.id}`)) continue;
+    if (!groups.has(box)) groups.set(box, []); const w = parseInt(n.getAttribute('width')), h = parseInt(n.getAttribute('height')); groups.get(box).push({ u, r: w > 50 && h > 50 ? [w, h] : null });
+  }
+  let [box, list] = [...groups].sort((a, b) => b[1].length - a[1].length)[0] || [null, []];
+  if (list.length >= 5 && box.textContent.replace(/\s+/g, ' ').trim().length > list.length * 60) return null;
+  // some readers keep the whole list of pictures in a script and draw it later
+  if (list.length < 5) {
+    const words = [...d.querySelectorAll('p')].reduce((a, p) => a + p.textContent.trim().length, 0); if (words > 1500) return null; list = [];
+    for (const s of d.querySelectorAll('script:not([src])')) for (const m of s.textContent.matchAll(/\[\s*(?:"(?:https?:)?\\?\/\\?\/[^"\s]+?\.(?:jpe?g|png|webp|avif)[^"\s]*"\s*,?\s*){5,400}\]/gi)) { try { const a = JSON.parse(m[0].replace(/,\s*\]$/, ']')).map(full).filter(Boolean); if (a.length > list.length) list = a.map(u => ({ u, r: null })); } catch { /* not a list after all */ } }
+    if (list.length < 5) return null;
+  }
+  const seen = new Set(); list = list.filter(x => !seen.has(x.u) && seen.add(x.u)); if (list.length < 5) return null;
+  const turn = (word, rel) => {
+    const here = base && new URL(base), ok = h => { const u = full(h); if (!u || !here) return ''; const x = new URL(u); return x.hostname === here.hostname && x.href.split('#')[0] !== here.href.split('#')[0] && x.pathname !== '/' ? x.href : ''; };
+    for (const a of d.querySelectorAll(`link[rel~=${rel}],a[rel~=${rel}]`)) { const u = ok(a.getAttribute('href')); if (u) return u; }
+    const says = new RegExp(`^\\W*${word}(\\s+(chapter|episode|ep|part|page))?\\W*$`, 'i'), named = new RegExp(`(^|[\\s_-])${word}([\\s_-]|$)`, 'i');
+    for (const by of [a => says.test(a.textContent.trim() || a.getAttribute('title') || a.getAttribute('aria-label') || ''), a => named.test(a.getAttribute('class') || '') || named.test(a.id)]) for (const a of d.querySelectorAll('a[href]')) if (by(a)) { const u = ok(a.getAttribute('href')); if (u) return u; }
+    for (const s of d.querySelectorAll('script:not([src])')) { const m = new RegExp(`"${word}(?:Url|_url|Chapter)?"\\s*:\\s*"(https?:[^"]+)"`, 'i').exec(s.textContent); const u = m && ok(m[1].replace(/\\\//g, '/')); if (u) return u; }
+    return '';
+  };
+  const next = turn('next', 'next'), prev = turn('prev(?:ious)?', 'prev');
+  return { list, next, prev };
+}
+
 class Build {
   constructor(o = {}) { this.chunks = []; this.toc = []; this.anchors = {}; this.buf = ''; this.n = 0; this.o = o; this.fresh = false; }
   push(html, n) { this.buf += html; this.n += n ?? strip(html).length; if (this.n > SIZE) this.cut(); }
@@ -33,7 +81,7 @@ class Build {
     if (DROP.has(t) || n.hasAttribute('hidden')) return '';
     const nm = n.id || (t === 'a' && n.getAttribute('name')); let id = this.o.id && nm ? this.o.id(nm) : ''; if (id) { this.mark(id); id = ` data-i="${esc(id)}"`; }
     if (t === 'img' || t === 'image') {
-      const src = n.getAttribute('src') || n.getAttribute('data-src') || n.getAttribute('xlink:href') || n.getAttribute('href') || '', alt = esc(n.getAttribute('alt') || '');
+      const src = picture(n) || n.getAttribute('xlink:href') || n.getAttribute('href') || '', alt = esc(n.getAttribute('alt') || '');
       if (speck(n) || n.hasAttribute('usemap') || (alt && this.o.title && alt === esc(this.o.title))) return '';
       const a = this.o.asset && this.o.asset(src);
       return a ? `<img loading="lazy" decoding="async" data-a="${esc(a)}" alt="${alt}">` : /^https?:/i.test(this.url(src)) ? `<img loading="lazy" decoding="async" src="${esc(this.url(src))}" alt="${alt}">` : alt;
@@ -112,6 +160,11 @@ export function fromHtml(src, name, base, loose) {
   // "vijayawada - wikipedia" becomes "vijayawada" when the page heading says so
   const h1 = d.querySelector('h1')?.textContent.replace(/\s+/g, ' ').trim(); if (h1 && h1.length > 2 && title.startsWith(h1)) title = h1;
   const by = meta('author') || meta('article:author') || (base ? new URL(base).hostname.replace(/^www\./, '') : '');
+  const strip_ = !loose && comicOf(d, base);
+  if (strip_) {
+    const { list, next, prev } = strip_; title = (title || '').replace(/\s+[|·–—-]\s+[^|·–—]{2,40}$/, '').replace(/^read\s+/i, '');
+    return { title: title || 'untitled', by, kind: 'comic', strip: true, toc: [], chunks: list.map((x, i) => ({ k: 'html', s: `<img class="full" src="${esc(x.u)}" alt="page ${i + 1}">`, n: 400, ...(x.r && { r: x.r }) })), ...(base && { from: base }), ...(next && { next }), ...(prev && { prev }), assets: { '~raw': new Blob([src], { type: 'text/html' }) } };
+  }
   const root = loose ? d.body : mainOf(d), b = new Build({ base, title: (title || '').trim(), id: i => i, link: h => h[0] === '#' && h.length > 1 ? decodeURIComponent(h.slice(1)) : '' });
   b.walk(root);
   // "story | site name" becomes "story"

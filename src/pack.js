@@ -38,11 +38,11 @@ async function putDoc(z, dir, doc, where = {}) {
 }
 async function getDoc(z, dir) {
   const o = JSON.parse(await z.text(`${dir}/doc.json`)); if (!o || !Array.isArray(o.chunks)) throw Error('a document in this backup is damaged.');
-  const doc = { title: String(o.title || ''), by: String(o.by || ''), kind: String(o.kind || 'text'), toc: [], chunks: o.chunks.map(c => ({ ...c, s: c.k === 'html' ? scrub(String(c.s)) : String(c.s), n: +c.n || 0, ...(c.lang && { lang: String(c.lang) }) })) };
+  const doc = { title: String(o.title || ''), by: String(o.by || ''), kind: String(o.kind || 'text'), toc: [], chunks: o.chunks.map(c => ({ ...c, s: c.k === 'html' ? scrub(String(c.s)) : String(c.s), n: +c.n || 0, ...(c.lang && { lang: String(c.lang) }), ...(Array.isArray(c.r) && { r: [+c.r[0] || 1, +c.r[1] || 1] }) })) };
   if (Array.isArray(o.toc)) doc.toc = o.toc.map(t => ({ t: String(t.t), l: +t.l || 1, c: +t.c || 0 }));
   for (const k of ['anchors', 'refs']) if (o[k]) doc[k] = Object.assign(Object.create(null), o[k]);
   if (Array.isArray(o.dims)) doc.dims = o.dims.map(d => [+d[0] || 1, +d[1] || 1]);
-  if (o.wide) doc.wide = o.wide; if (o.scan) doc.scan = true; if (o.view === 'pages') doc.view = 'pages'; if (/^https?:\/\//.test(o.from)) doc.from = String(o.from);
+  if (o.wide) doc.wide = o.wide; if (o.scan) doc.scan = true; if (o.view === 'pages') doc.view = 'pages'; for (const k of ['from', 'next', 'prev']) if (/^https?:\/\//.test(o[k])) doc[k] = String(o[k]); if (o.strip) doc.strip = true;
   if (o.assets) { doc.assets = {}; for (const [k, [path, type]] of Object.entries(o.assets)) { const b = await z.bytes(path); if (b) doc.assets[k] = new Blob([b.slice()], { type: String(type) }); } }
   return doc;
 }

@@ -44,7 +44,7 @@ export const top = metas => { let n = 0; for (const m of metas) for (const s of 
 /* ---------- to and from plain json ---------- */
 
 const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const FIELDS = ['id', 'title', 'by', 'kind', 'n', 'w', 'd', 'at', 'c', 'f', 'x', 'view', 'ps', 'sh', 'gone', 'k', 'body', 'sample'];
+const FIELDS = ['id', 'title', 'by', 'kind', 'n', 'w', 'd', 'at', 'c', 'f', 'x', 'view', 'ps', 'sh', 'gone', 'k', 'body', 'url'];
 export function toJson(m) {
   if (m.gone) return { id: m.id, gone: 1, sh: m.sh, ...(m.body && { body: m.body }) };
   const o = {}; for (const k of FIELDS) if (m[k] !== undefined) o[k] = m[k]; if (m.ink) o.ink = b64(m.ink); return o;
@@ -57,7 +57,7 @@ export function fromJson(o) {
   const body = o.body && stamp(o.body.s) && /^\w{8,40}$/.test(o.body.key) && Number.isInteger(o.body.parts) && o.body.parts > 0 && o.body.parts < 100 ? { s: stamp(o.body.s), key: o.body.key, parts: o.body.parts } : undefined;
   if (o.gone) return { id: o.id, gone: 1, sh: stamp(o.sh) || [0, ''], ...(body && { body }) };
   const m = { id: o.id, title: str(o.title, 200) || 'untitled', by: str(o.by, 200), kind: str(o.kind, 20) || 'text', n: num(o.n), at: num(o.at), c: num(o.c) | 0, f: num(o.f, 0, 1), x: num(o.x, 0, 1), d: num(o.d) | 0 };
-  if (o.w) m.w = str(o.w, 40); if (o.view === 'text' || o.view === 'pages') m.view = o.view; if (o.sample) m.sample = 1; if (body) m.body = body;
+  if (o.w) m.w = str(o.w, 40); if (o.view === 'text' || o.view === 'pages') m.view = o.view; if (typeof o.url === 'string' && /^https?:\/\//.test(o.url)) m.url = o.url.slice(0, 2000); if (body) m.body = body;
   for (const k of ['ps', 'sh']) if (stamp(o[k])) m[k] = stamp(o[k]);
   if (Array.isArray(o.k)) m.k = o.k.filter(k => k && typeof k.t === 'string').slice(0, 5000).map(k => ({ c: num(k.c) | 0, t: k.t.slice(0, 1200), ...(stamp(k.s) && { s: stamp(k.s) }), ...(k.off && { off: 1 }) }));
   try { const u = un64(o.ink); m.ink = u.length === CELLS / 8 ? u : newInk(); } catch { m.ink = newInk(); }

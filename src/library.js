@@ -85,8 +85,6 @@ function make(app) {
       row('i only have my recovery drawings', () => pad(28, 'tap all 28 drawings in order, or paste their names.', async d => { const s = S.fromDrawings(d); if (!s) throw Error('those drawings do not fit together. check them once more.'); await join(s); }), 'on'), back, status); word('');
   }
   async function join(secret) {
-    // the samples are on every device already, so untouched ones make way
-    for (const m of [...mem.meta.values()]) if (m.sample && !(m.k || []).length && m.p < .5) await app.drop(m.id);
     await turnOn(secret, { mustExist: true }); await show(); word('this device is in. your shelf is here.');
   }
   const strip_ = list => cell('ol', 'sheet', ...list.map(i => { const li = el('li', { title: NAMES[i] }); li.innerHTML = draw(i); li.append(el('small', { textContent: NAMES[i] })); return li; }));

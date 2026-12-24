@@ -11,11 +11,11 @@ with sync_playwright() as p:
     first, again, tap = {}, {}, []
     for r in range(7):
         for k, (n, s) in files.items():
-            c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, service_workers='block'); g = c.new_page(); g.goto(url); g.wait_for_selector('.row'); g.wait_for_timeout(700)
+            c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, service_workers='block'); g = c.new_page(); g.goto(url); g.wait_for_selector('#plus'); g.wait_for_timeout(900)
             for i in range(4):
                 g.set_input_files('#file', {'name': n, 'mimeType': 'text/plain', 'buffer': s.encode()}); g.wait_for_selector('#read:not([hidden])'); g.wait_for_timeout(250)
                 (again if i else first).setdefault(k, []).append(g.evaluate('ichor.ms()')); g.evaluate("location.hash=''"); g.wait_for_selector('#home:not([hidden])'); g.wait_for_timeout(120)
-            g.click('.row >> nth=0'); g.wait_for_selector('#read:not([hidden])'); g.wait_for_timeout(80); tap.append(g.evaluate('ichor.ms()')); c.close()
+            g.click('#now:not([hidden]), .row .open >> nth=0'); g.wait_for_selector('#read:not([hidden])'); g.wait_for_timeout(80); tap.append(g.evaluate('ichor.ms()')); c.close()
     print(f'{"":20}{"first open":>12}{"worst":>8}{"after that":>12}{"worst":>8}   ms')
     for k in files: print(f'{k:20}{st.median(first[k]):12.1f}{max(first[k]):8.1f}{st.median(again[k]):12.1f}{max(again[k]):8.1f}')
     print(f'{"tap on the shelf":20}{"":12}{"":8}{st.median(tap):12.1f}{max(tap):8.1f}'); b.close()

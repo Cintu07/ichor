@@ -9,6 +9,7 @@ it looks like a library card. every document gets its own small drawing, which s
 - opens epub, pdf, docx, odt, pptx, fb2, rtf, html, markdown, text, csv, json, notebooks, subtitles, comics and code
 - draws math written as tex (`$x^2$`), in notes, web pages and titles
 - opens links, and strips the page down to the article
+- reads comic and webtoon pages as one clean strip. the picture you are on loads first, the next ones load ahead, and the next chapter opens at once
 - reads aloud with the best voice on the device, and skips citations, footnote marks, page numbers and reference lists
 - keeps lines you select, with one button to copy them all
 - remembers your place, and a peek at the endnotes does not move it. works offline, keeps the screen awake while reading
@@ -26,6 +27,7 @@ the first load is small and has zero dependencies. importers, backup and sync lo
 node server.mjs        # http://localhost:4100, no npm install
 npm test               # engine, merge rules, sync with real locks, server guards, listening
 python3 test/e2e.py    # the whole app in a real browser, two devices included
+python3 test/comic.py  # a picture story with fake lazy pictures, a failing one and a next chapter
 npm run bench          # needs python playwright and chrome (see the top of test/bench.py)
 ```
 
